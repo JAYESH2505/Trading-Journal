@@ -1,0 +1,1569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Process Log</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap');
+
+  :root {
+    color-scheme: light dark;
+    --bg: #f3f6f5; --panel: #ffffff; --panel-2: #e9eeec; --line: #dbe2e0;
+    --ink: #122022; --dim: #4f5f66; --faint: #5f6d72;
+    --win: #2b8556; --disc-loss: #3b74ad; --luck: #a97616; --bad: #b3443a; --neutral: #8b979a;
+    --cta: #122022; --cta-ink: #f3f6f5; --focus: #2b6f8f;
+    --border: var(--line);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1518; --panel: #151c20; --panel-2: #1c252a; --line: #27323a;
+      --ink: #e7ebe8; --dim: #9aa7ac; --faint: #7f8c92;
+      --win: #5bb383; --disc-loss: #6ea3d8; --luck: #d9a84f; --bad: #dd7b6d; --neutral: #6d7a80;
+      --cta: #e7ebe8; --cta-ink: #0f1518; --focus: #8cc4d9;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Instrument Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+  .disp { font-family: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif; }
+  button { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* top bar */
+  .tj-top { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tj-top-in { max-width: 980px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+  .tj-brand { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+  .tj-tabs { display: flex; gap: 4px; flex: 1; }
+  .tj-tab { background: none; border: none; color: var(--dim); font-size: 14.5px; font-weight: 500; padding: 8px 12px; cursor: pointer; border-bottom: 2px solid transparent; border-radius: 0; }
+  .tj-tab:hover { color: var(--ink); }
+  .tj-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .tj-actions { display: flex; gap: 10px; align-items: center; }
+  .tj-cta { background: var(--cta); color: var(--cta-ink); border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; font-size: 14.5px; cursor: pointer; white-space: nowrap; }
+  .tj-cta:hover { opacity: 0.9; }
+  .tj-cta:disabled { opacity: 0.55; cursor: wait; }
+  @media (max-width: 720px) {
+    .tj-top-in { gap: 8px 12px; padding: 10px 16px; }
+    .tj-tabs { order: 3; flex: 0 0 100%; overflow-x: auto; margin: 0 -6px; }
+    .tj-actions { margin-left: auto; }
+  }
+
+  .tj-wrap { max-width: 980px; margin: 0 auto; padding: 0 20px 80px; }
+  @media (max-width: 720px) { .tj-wrap { padding: 0 16px 80px; } }
+
+  /* banners */
+  .tj-banner { margin-top: 16px; padding: 10px 14px; border-radius: 8px; font-size: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }
+  .tj-banner.show { display: flex; }
+  .tj-banner.warn { background: color-mix(in srgb, var(--luck) 13%, transparent); color: var(--luck); }
+  .tj-banner button { background: none; border: 1px solid currentColor; color: inherit; border-radius: 6px; font-size: 13px; padding: 4px 10px; cursor: pointer; }
+
+  /* sections */
+  .tj-sec { padding: 30px 0; border-top: 1px solid var(--line); }
+  .tj-sec:first-child { border-top: none; }
+  .tj-h { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 18px; font-weight: 600; margin: 0 0 14px; letter-spacing: -0.005em; }
+  .tj-dim { color: var(--dim); }
+  .tj-faint { color: var(--faint); font-size: 13px; }
+  .tj-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 40px; align-items: start; }
+  .tj-grid.even { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 860px) { .tj-grid, .tj-grid.even { grid-template-columns: 1fr; gap: 0; } .tj-grid > * + * { border-top: 1px solid var(--line); margin-top: 30px; padding-top: 30px; } }
+  .tj-link { background: none; border: none; color: var(--ink); font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 0; }
+  .tj-empty { color: var(--dim); font-size: 14.5px; padding: 8px 0; max-width: 46ch; }
+
+  /* hero */
+  .tj-hero { padding: 36px 0 28px; }
+  .tj-hero-line { display: flex; align-items: baseline; gap: 6px 22px; flex-wrap: wrap; }
+  .tj-disc { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 600; font-size: clamp(56px, 11vw, 92px); line-height: 0.95; letter-spacing: -0.035em; }
+  .tj-disc small { font-size: 0.5em; letter-spacing: 0; margin-left: 2px; }
+  .tj-hero-sentence { font-size: 17px; color: var(--dim); max-width: 30ch; }
+  .tj-tape { display: flex; align-items: stretch; gap: 3px; height: 72px; margin-top: 28px; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+  .tk { position: relative; flex: 1 1 0; max-width: 18px; background: none; border: none; padding: 0; cursor: pointer; border-radius: 3px; }
+  .tk i { position: absolute; left: 0; right: 0; border-radius: 2px; background: var(--neutral); }
+  .tk i.up { bottom: 50%; } .tk i.dn { top: 50%; }
+  .tk.q-dw i { background: var(--win); } .tk.q-dl i { background: var(--disc-loss); } .tk.q-lw i { background: var(--luck); } .tk.q-ul i { background: var(--bad); }
+  .tk:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .tj-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; font-size: 13.5px; color: var(--dim); }
+  .tj-legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .tj-legend b { color: var(--ink); font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--neutral); }
+  .dot.q-dw { background: var(--win); } .dot.q-dl { background: var(--disc-loss); } .dot.q-lw { background: var(--luck); } .dot.q-ul { background: var(--bad); }
+  .tj-nums { display: flex; flex-wrap: wrap; gap: 24px 48px; padding: 26px 0 30px; border-top: 1px solid var(--line); }
+  .tj-num-val { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
+  .tj-num-label { color: var(--dim); font-size: 13.5px; margin-top: 3px; }
+  .tj-num-label .tj-link { font-size: 13.5px; color: var(--dim); }
+
+  .tj-chart-svg { width: 100%; height: auto; display: block; }
+  .tj-chart-svg circle { cursor: pointer; }
+
+  /* definition list */
+  .tj-dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  @media (max-width: 640px) { .tj-dl { grid-template-columns: 1fr; } }
+  .tj-dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tj-dl dt { color: var(--dim); }
+  .tj-dl dd { margin: 0; font-weight: 600; }
+  .tj-note { margin: 18px 0 0; padding-left: 14px; border-left: 3px solid var(--luck); color: var(--dim); max-width: 62ch; }
+  .tj-note b { color: var(--ink); }
+
+  /* lists */
+  .tj-list { display: flex; flex-direction: column; }
+  .tj-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 16px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .tj-row.click { cursor: pointer; }
+  .tj-row.click:hover .tj-row-name { text-decoration: underline; text-underline-offset: 3px; }
+  .tj-row-name { font-weight: 600; overflow-wrap: anywhere; }
+  .tj-row-m { color: var(--dim); text-align: right; white-space: nowrap; font-size: 14px; }
+  .tj-bar-row { display: grid; grid-template-columns: 36px 1fr 92px; gap: 12px; align-items: center; padding: 6px 0; font-size: 14px; }
+  .tj-bar-track { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .tj-bar-fill { height: 100%; border-radius: 4px; }
+  .tj-beh-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .tj-streaks { display: flex; gap: 40px; margin-bottom: 14px; }
+  .tj-streak-num { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 28px; font-weight: 600; line-height: 1.1; }
+
+  /* calendar */
+  .tj-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+  .tj-cal-title { font-weight: 600; }
+  .tj-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .tj-cal-dow { font-size: 12px; color: var(--faint); text-align: center; padding-bottom: 2px; }
+  .tj-cal-cell { aspect-ratio: 1; border-radius: 6px; background: var(--panel-2); font-size: 11.5px; padding: 3px 5px; color: var(--faint); display: flex; flex-direction: column; justify-content: space-between; border: 1px solid transparent; text-align: left; font-family: inherit; }
+  .tj-cal-cell.empty { background: none; }
+  button.tj-cal-cell { cursor: pointer; color: var(--ink); }
+  .tj-cal-cell.pos { background: color-mix(in srgb, var(--win) calc(var(--a) * 100%), var(--panel-2)); }
+  .tj-cal-cell.neg { background: color-mix(in srgb, var(--bad) calc(var(--a) * 100%), var(--panel-2)); }
+  .tj-cal-cell.today { border-color: var(--ink); }
+  .tj-cal-cell .v { font-weight: 600; font-size: 12px; }
+  @media (max-width: 520px) { .tj-cal-cell .v { font-size: 10px; } .tj-cal-cell { padding: 2px 3px; } }
+  .tj-icon { background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
+
+  /* trades table */
+  .tj-filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+  .tj-filter-bar .grow { flex: 1 1 200px; min-width: 160px; }
+  .tj-table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 520px; }
+  th { text-align: left; color: var(--faint); font-weight: 500; font-size: 13px; padding: 10px 10px 10px 0; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  td { padding: 13px 10px 13px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr.tj-trade-row { cursor: pointer; }
+  tr.tj-trade-row:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  tr.tj-trade-row td:first-child { padding-left: 12px; box-shadow: inset 3px 0 0 var(--neutral); }
+  tr.q-dw td:first-child { box-shadow: inset 3px 0 0 var(--win); }
+  tr.q-dl td:first-child { box-shadow: inset 3px 0 0 var(--disc-loss); }
+  tr.q-lw td:first-child { box-shadow: inset 3px 0 0 var(--luck); }
+  tr.q-ul td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+  tr[tabindex]:focus-visible { outline-offset: -2px; }
+  .r-pos { color: var(--win); font-weight: 600; } .r-neg { color: var(--bad); font-weight: 600; } .r-zero { color: var(--faint); font-weight: 600; }
+  .sub { color: var(--faint); font-size: 12.5px; }
+  .rule { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+  .rule::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--win); }
+  .rule.no::before { background: var(--bad); }
+
+  /* forms (drawer + tools) */
+  .tj-field { margin-bottom: 16px; }
+  .tj-field > label, .tj-lbl { display: block; font-size: 13.5px; color: var(--dim); margin-bottom: 6px; }
+  .tj-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tj-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  input[type="text"], input[type="date"], input[type="number"], input[type="search"], select, textarea {
+    width: 100%; background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 9px 11px; font-size: 15px; font-family: inherit;
+  }
+  .tj-drawer input, .tj-drawer textarea { background: var(--bg); }
+  textarea { resize: vertical; min-height: 60px; }
+  input[readonly] { color: var(--dim); }
+  .tj-toggle-group { display: flex; gap: 8px; }
+  .tj-toggle-btn { flex: 1; background: transparent; border: 1px solid var(--line); color: var(--dim); padding: 9px 10px; border-radius: 8px; font-size: 14.5px; cursor: pointer; }
+  .tj-toggle-btn.active-long, .tj-toggle-btn.active-yes { border-color: var(--win); color: var(--win); background: color-mix(in srgb, var(--win) 12%, transparent); }
+  .tj-toggle-btn.active-short { border-color: var(--disc-loss); color: var(--disc-loss); background: color-mix(in srgb, var(--disc-loss) 12%, transparent); }
+  .tj-toggle-btn.active-no { border-color: var(--bad); color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .tj-toggle-btn.active-grade { border-color: var(--luck); color: var(--luck); background: color-mix(in srgb, var(--luck) 12%, transparent); }
+  .tj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tj-chip { background: transparent; border: 1px solid var(--line); color: var(--dim); font-size: 13.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer; }
+  .tj-chip.sel-beh { border-color: var(--luck); color: var(--luck); background: color-mix(in srgb, var(--luck) 12%, transparent); }
+  .tj-chip.sel-cat { border-color: var(--ink); color: var(--ink); background: var(--panel-2); }
+  .tj-add-cat { display: flex; gap: 8px; margin-top: 8px; }
+  .tj-add-cat input { flex: 1; }
+  .tj-mini-btn { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; font-size: 14px; padding: 0 14px; cursor: pointer; }
+  .tj-btn { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; font-size: 14px; padding: 8px 14px; cursor: pointer; }
+  .tj-btn:hover, .tj-mini-btn:hover, .tj-icon:hover { border-color: var(--ink); }
+  .tj-btn.danger { color: var(--bad); }
+  .tj-btn.danger:hover { border-color: var(--bad); }
+
+  details.tj-det { border-top: 1px solid var(--line); padding: 4px 0; }
+  details.tj-det > summary { cursor: pointer; padding: 12px 0; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+  details.tj-det > summary::-webkit-details-marker { display: none; }
+  details.tj-det > summary::after { content: '+'; color: var(--faint); font-size: 18px; line-height: 1; }
+  details.tj-det[open] > summary::after { content: '–'; }
+  details.tj-det > .tj-det-body { padding: 4px 0 8px; }
+
+  .tj-drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 16px 10px; text-align: center; font-size: 14px; color: var(--dim); cursor: pointer; }
+  .tj-drop.over { border-color: var(--ink); color: var(--ink); }
+  .tj-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-top: 8px; }
+  .tj-thumb { position: relative; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel-2); }
+  .tj-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in; }
+  .tj-thumb-x { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); color: #fff; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer; font-size: 11px; }
+  .tj-calc-result { background: var(--panel-2); border-radius: 8px; padding: 12px 14px; color: var(--dim); }
+  .tj-calc-result .big { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 22px; font-weight: 600; color: var(--ink); }
+  .tj-tools { max-width: 560px; }
+  .tj-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+  /* drawer */
+  .tj-overlay { position: fixed; inset: 0; background: rgba(5, 10, 12, 0.5); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; z-index: 30; }
+  .tj-overlay.open { opacity: 1; visibility: visible; transition: opacity .2s; }
+  .tj-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); background: var(--panel); border-left: 1px solid var(--line); z-index: 31; display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+  .tj-drawer.open { transform: none; visibility: visible; transition: transform .22s ease; }
+  .tj-dr-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--line); }
+  .tj-dr-head h2 { margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 20px; font-weight: 600; }
+  .tj-drawer form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .tj-dr-body { flex: 1; overflow-y: auto; padding: 20px 22px 8px; }
+  .tj-dr-foot { padding: 14px 22px 18px; border-top: 1px solid var(--line); }
+  .tj-dr-foot .tj-cta { width: 100%; padding: 12px; }
+  .tj-error { color: var(--bad); font-size: 14px; min-height: 0; margin-bottom: 8px; }
+  .tj-error:empty { display: none; }
+  .tj-editing { display: none; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; color: var(--luck); }
+  .tj-editing button { background: none; border: 1px solid currentColor; color: inherit; border-radius: 6px; font-size: 13px; padding: 3px 10px; cursor: pointer; }
+
+  /* modal, lightbox, toast */
+  #tj-modal { position: fixed; inset: 0; background: rgba(5, 10, 12, 0.6); display: none; align-items: flex-start; justify-content: center; overflow-y: auto; z-index: 50; padding: 28px 14px; }
+  #tj-modal.show { display: flex; }
+  .tj-modal-box { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 720px; padding: 24px; }
+  .tj-modal-box h2 { margin: 0; font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 22px; font-weight: 600; }
+  .m-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  .m-dim { color: var(--dim); font-size: 14px; }
+  .m-big { font-family: 'Bricolage Grotesque', system-ui, sans-serif; font-size: 30px; font-weight: 600; line-height: 1.1; text-align: right; }
+  .m-sec { margin-top: 18px; }
+  .m-sec h3 { font-size: 13.5px; font-weight: 600; color: var(--dim); margin: 0 0 5px; }
+  .m-sec p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
+  .m-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .m-grid img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; display: block; background: var(--panel-2); }
+  .m-btns { display: flex; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  .m-btns button, .m-cats-row button { background: transparent; border: 1px solid var(--line); color: var(--ink); border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  .m-btns button.primary { background: var(--cta); color: var(--cta-ink); border-color: var(--cta); font-weight: 600; }
+  .m-btns button.danger, .m-cats-row button.danger { color: var(--bad); }
+  .m-cats-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .tj-tag-pill, .tj-cat-pill { display: inline-block; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; margin: 0 4px 4px 0; }
+  .tj-tag-pill { background: color-mix(in srgb, var(--luck) 14%, transparent); color: var(--luck); }
+  .tj-cat-pill { background: var(--panel-2); color: var(--ink); }
+  #tj-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+  #tj-lightbox.show { display: flex; }
+  #tj-lightbox img { max-width: 100%; max-height: 82vh; border-radius: 6px; }
+  #tj-lightbox .lb-cap { color: #e7ebe8; font-size: 14px; margin-top: 10px; }
+  #tj-lightbox button { position: absolute; background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 50%; width: 42px; height: 42px; font-size: 18px; cursor: pointer; }
+  .lb-close { top: 14px; right: 14px; } .lb-prev { left: 12px; top: 50%; } .lb-next { right: 12px; top: 50%; }
+  .tj-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--cta); color: var(--cta-ink); padding: 10px 18px; border-radius: 8px; font-size: 14.5px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 70; }
+  .tj-toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div id="tj-root">
+
+  <header class="tj-top">
+    <div class="tj-top-in">
+      <div class="tj-brand">Process Log</div>
+      <nav class="tj-tabs" role="tablist" aria-label="Sections">
+        <button class="tj-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button class="tj-tab" role="tab" data-tab="trades" aria-selected="false">Trades</button>
+        <button class="tj-tab" role="tab" data-tab="insights" aria-selected="false">Insights</button>
+        <button class="tj-tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+      </nav>
+      <div class="tj-actions">
+        <select id="tj-scope-select" aria-label="Focus on a category" style="display:none; width:auto; max-width:170px"></select>
+        <button class="tj-cta" id="tj-open-log" type="button">+ Log trade</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="tj-wrap">
+    <div class="tj-banner" id="tj-daily-banner"></div>
+    <div class="tj-banner warn" id="tj-backup-banner"></div>
+
+    <!-- Overview -->
+    <section id="tab-overview">
+      <div class="tj-hero" id="tj-hero"></div>
+      <div class="tj-nums" id="tj-nums"></div>
+      <div class="tj-sec tj-grid">
+        <div>
+          <h2 class="tj-h">Equity curve</h2>
+          <div id="tj-chart"></div>
+        </div>
+        <div>
+          <h2 class="tj-h">Calendar</h2>
+          <div id="tj-calendar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trades -->
+    <section id="tab-trades" hidden>
+      <div class="tj-sec">
+        <h2 class="tj-h">Trades</h2>
+        <div class="tj-filter-bar">
+          <input type="search" class="grow" id="tj-search" placeholder="Search instrument, setup, notes" aria-label="Search trades">
+          <select id="tj-outcome" aria-label="Filter by outcome" style="width:auto">
+            <option value="all">All outcomes</option>
+            <option value="q-dw">Disciplined wins</option>
+            <option value="q-dl">Disciplined losses</option>
+            <option value="q-lw">Lucky wins</option>
+            <option value="q-ul">Undisciplined losses</option>
+          </select>
+          <select id="tj-sort" aria-label="Sort trades" style="width:auto">
+            <option value="date-desc">Newest first</option>
+            <option value="date-asc">Oldest first</option>
+            <option value="r-desc">Best R first</option>
+            <option value="r-asc">Worst R first</option>
+          </select>
+          <input type="date" id="tj-from" aria-label="From date" style="width:auto">
+          <input type="date" id="tj-to" aria-label="To date" style="width:auto">
+          <button type="button" class="tj-link" id="tj-clear-filters">Clear filters</button>
+        </div>
+        <div class="tj-table-scroll" id="tj-table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- Insights -->
+    <section id="tab-insights" hidden>
+      <div class="tj-sec">
+        <h2 class="tj-h">Edge and discipline</h2>
+        <div id="tj-edge"></div>
+      </div>
+      <div class="tj-sec tj-grid even">
+        <div><h2 class="tj-h">Setups</h2><div id="tj-setup-perf"></div></div>
+        <div><h2 class="tj-h">Weekdays</h2><div id="tj-weekday"></div></div>
+      </div>
+      <div class="tj-sec tj-grid even">
+        <div><h2 class="tj-h">Behavior</h2><div id="tj-behavior-stats"></div></div>
+        <div id="tj-catcmp-card"><h2 class="tj-h">Categories</h2><div id="tj-catcmp"></div></div>
+      </div>
+      <div class="tj-sec">
+        <h2 class="tj-h">Weekly review</h2>
+        <div id="tj-weekly-review"></div>
+      </div>
+    </section>
+
+    <!-- Tools -->
+    <section id="tab-tools" hidden>
+      <div class="tj-sec tj-tools">
+        <h2 class="tj-h">Position size</h2>
+        <div class="tj-row3">
+          <div class="tj-field"><label for="tj-calc-account">Account size</label><input type="number" step="any" id="tj-calc-account" inputmode="decimal" placeholder="5000"></div>
+          <div class="tj-field"><label for="tj-calc-risk">Risk %</label><input type="number" step="any" id="tj-calc-risk" inputmode="decimal" placeholder="1"></div>
+          <div class="tj-field"><label for="tj-calc-riskamt">Risk amount</label><input type="text" id="tj-calc-riskamt" readonly placeholder="auto"></div>
+        </div>
+        <div class="tj-row2">
+          <div class="tj-field"><label for="tj-calc-entry">Entry price</label><input type="number" step="any" id="tj-calc-entry" inputmode="decimal"></div>
+          <div class="tj-field"><label for="tj-calc-stop">Stop price</label><input type="number" step="any" id="tj-calc-stop" inputmode="decimal"></div>
+        </div>
+        <div id="tj-calc-result" class="tj-calc-result">Enter account size and risk % to see position size.</div>
+        <p class="tj-faint">Only account size is remembered.</p>
+      </div>
+      <div class="tj-sec tj-tools">
+        <h2 class="tj-h">Your data</h2>
+        <p class="tj-dim" style="margin:0 0 4px" id="tj-storage-note">Checking storage…</p>
+        <p class="tj-faint" style="margin:0">Backups include trades, categories and screenshots.</p>
+        <div class="tj-btn-row">
+          <button class="tj-btn" id="tj-export" type="button">Export backup</button>
+          <button class="tj-btn" id="tj-export-csv" type="button">Export CSV</button>
+          <button class="tj-btn" id="tj-import" type="button">Import backup</button>
+          <input type="file" id="tj-import-file" accept="application/json,.json" style="display:none">
+          <button class="tj-btn danger" id="tj-reset" type="button">Delete all trades</button>
+        </div>
+      </div>
+      <div class="tj-sec tj-tools" id="tj-support-row">
+        <h2 class="tj-h">Support the project</h2>
+        <div class="tj-btn-row" id="tj-support-links" style="margin-top:0"></div>
+        <p class="tj-faint" style="margin-top:12px">UPI ID <span id="tj-upi-id-text"></span> <button type="button" id="tj-copy-upi" class="tj-link tj-faint">copy</button></p>
+      </div>
+    </section>
+  </main>
+
+  <div class="tj-overlay" id="tj-drawer-overlay" data-act="close-drawer"></div>
+  <aside class="tj-drawer" id="tj-drawer" role="dialog" aria-modal="true" aria-labelledby="tj-drawer-title">
+    <div class="tj-dr-head">
+      <h2 id="tj-drawer-title">Log a trade</h2>
+      <button type="button" class="tj-icon" data-act="close-drawer" aria-label="Close">✕</button>
+    </div>
+    <form id="tj-form" novalidate>
+      <div class="tj-dr-body">
+        <div class="tj-row2">
+          <div class="tj-field"><label for="tj-date">Date</label><input type="date" id="tj-date"></div>
+          <div class="tj-field"><label for="tj-instrument">Instrument</label><input type="text" id="tj-instrument" list="tj-dl-instr" placeholder="NIFTY, BTCUSDT" autocomplete="off"></div>
+        </div>
+        <div class="tj-field">
+          <span class="tj-lbl">Direction</span>
+          <div class="tj-toggle-group">
+            <button type="button" class="tj-toggle-btn active-long" data-dir="long">Long</button>
+            <button type="button" class="tj-toggle-btn" data-dir="short">Short</button>
+          </div>
+        </div>
+        <div class="tj-field"><label for="tj-setup">Setup</label><input type="text" id="tj-setup" list="tj-dl-setup" placeholder="BOS + retest" autocomplete="off"></div>
+        <div class="tj-row3">
+          <div class="tj-field"><label for="tj-entry">Entry</label><input type="number" step="any" id="tj-entry" inputmode="decimal"></div>
+          <div class="tj-field"><label for="tj-stop">Stop</label><input type="number" step="any" id="tj-stop" inputmode="decimal"></div>
+          <div class="tj-field"><label for="tj-exit">Exit</label><input type="number" step="any" id="tj-exit" inputmode="decimal"></div>
+        </div>
+        <div class="tj-field"><label for="tj-r">Result in R (calculated from prices, or type it)</label><input type="number" step="any" id="tj-r" inputmode="decimal"></div>
+        <div class="tj-field">
+          <span class="tj-lbl">Did you follow your rule?</span>
+          <div class="tj-toggle-group">
+            <button type="button" class="tj-toggle-btn" data-rule="yes">Followed it</button>
+            <button type="button" class="tj-toggle-btn" data-rule="no">Broke it</button>
+          </div>
+        </div>
+        <div class="tj-field">
+          <span class="tj-lbl">Categories</span>
+          <div class="tj-chips" id="tj-cat-chips"></div>
+          <div class="tj-add-cat">
+            <input type="text" id="tj-new-cat" placeholder="New category" maxlength="40" autocomplete="off" aria-label="New category name">
+            <button type="button" class="tj-mini-btn" id="tj-add-cat-btn">Add</button>
+          </div>
+        </div>
+
+        <details class="tj-det" id="tj-det-mind">
+          <summary>Psychology, plan and review</summary>
+          <div class="tj-det-body">
+            <div class="tj-field">
+              <span class="tj-lbl">Execution quality, 1 sloppy to 5 textbook</span>
+              <div class="tj-toggle-group" id="tj-grade-group">
+                <button type="button" class="tj-toggle-btn" data-grade="1">1</button>
+                <button type="button" class="tj-toggle-btn" data-grade="2">2</button>
+                <button type="button" class="tj-toggle-btn" data-grade="3">3</button>
+                <button type="button" class="tj-toggle-btn" data-grade="4">4</button>
+                <button type="button" class="tj-toggle-btn" data-grade="5">5</button>
+              </div>
+            </div>
+            <div class="tj-field"><span class="tj-lbl">Behavior</span><div class="tj-chips" id="tj-behavior-wrap"></div></div>
+            <div class="tj-field"><label for="tj-thesis">Plan before the trade</label><textarea id="tj-thesis" placeholder="Why this trade, and what proves it wrong"></textarea></div>
+            <div class="tj-field"><label for="tj-notes">Notes</label><textarea id="tj-notes" placeholder="What happened and what you felt"></textarea></div>
+            <div class="tj-field"><label for="tj-review">Review after the trade</label><textarea id="tj-review" placeholder="What you would repeat or change"></textarea></div>
+          </div>
+        </details>
+
+        <details class="tj-det" id="tj-det-shots">
+          <summary>Screenshots</summary>
+          <div class="tj-det-body">
+            <div class="tj-field">
+              <span class="tj-lbl">Before the trade <span id="tj-cnt-before"></span></span>
+              <div class="tj-drop" tabindex="0" role="button" data-slot="before" aria-label="Add a before-trade screenshot">Drop, click, or paste with Ctrl+V</div>
+              <input type="file" accept="image/*" multiple hidden id="tj-file-before">
+              <div class="tj-thumbs" id="tj-pend-before"></div>
+            </div>
+            <div class="tj-field">
+              <span class="tj-lbl">After the trade <span id="tj-cnt-after"></span></span>
+              <div class="tj-drop" tabindex="0" role="button" data-slot="after" aria-label="Add an after-trade screenshot">Drop, click, or paste with Ctrl+V</div>
+              <input type="file" accept="image/*" multiple hidden id="tj-file-after">
+              <div class="tj-thumbs" id="tj-pend-after"></div>
+            </div>
+            <p class="tj-faint" id="tj-shot-note">Screenshots are shrunk and kept in this browser. Nothing is uploaded.</p>
+          </div>
+        </details>
+      </div>
+      <div class="tj-dr-foot">
+        <div class="tj-editing" id="tj-editing-banner"><span>Editing a saved trade</span><button type="button" id="tj-cancel-edit">Cancel edit</button></div>
+        <div class="tj-error" id="tj-error" role="alert"></div>
+        <button type="submit" class="tj-cta" id="tj-submit-btn">Save trade</button>
+      </div>
+    </form>
+  </aside>
+
+  <datalist id="tj-dl-instr"></datalist>
+  <datalist id="tj-dl-setup"></datalist>
+  <div class="tj-toast" id="tj-toast" role="status"></div>
+</div>
+
+<div id="tj-modal" role="dialog" aria-modal="true" aria-label="Trade details"><div class="tj-modal-box" id="tj-modal-box"></div></div>
+<div id="tj-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+  <button class="lb-close" id="lb-close" aria-label="Close">✕</button>
+  <button class="lb-prev" id="lb-prev" aria-label="Previous">‹</button>
+  <button class="lb-next" id="lb-next" aria-label="Next">›</button>
+  <img id="lb-img" alt="">
+  <div class="lb-cap" id="lb-cap"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- config ----------
+  const SUPPORT_CONFIG = {
+    upiId: 'jayeshpathak236-1@okicici',
+    upiName: 'Jayesh Pathak',
+    paypalUsername: '',   // fill in to show a PayPal button
+    razorpayLink: ''      // fill in to show a Razorpay button
+  };
+  const KEY = 'tj_trades_v1';
+  const CAT_KEY = 'tj_categories_v1';
+  const LIMIT_KEY = 'tj_daily_limit_v1';
+  const BACKUP_KEY = 'tj_last_backup_v1';
+  const CALC_KEY = 'tj_calc_account_v1';
+  const BEHAVIOR_TAGS = ['FOMO', 'Revenge trade', 'Hesitated', 'Forced it', 'Oversized', 'Moved stop', 'Cut winner early', 'Chased price', 'Overtraded', 'Followed plan calmly'];
+  const MAX_IMG_PER_SLOT = 6;
+  const PAGE = 50;
+  const TAPE_N = 40;
+
+  const $ = (id) => document.getElementById(id);
+  const root = $('tj-root');
+
+  // ---------- state ----------
+  let trades = [];
+  let categories = [];
+  let dailyLimit = null;
+  let scope = 'all';
+  let direction = 'long';
+  let ruleFollowed = null;
+  let grade = null;
+  let selectedBehaviors = new Set();
+  let selectedCats = new Set();
+  let pending = { before: [], after: [] };
+  let originalImgIds = [];
+  let editingId = null;
+  let visibleCount = PAGE;
+  let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let hoveredSlot = null;
+  let storageAvailable = true;
+  let idb = null;
+  let lbList = [], lbIndex = 0;
+  let detailId = null;
+  let drawerOpen = false;
+  let toastTimer = null;
+  const imgCache = new Map();
+
+  // ---------- helpers ----------
+  function uid() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function localISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseISO(s) { const p = s.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+  function todayISO() { return localISO(new Date()); }
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmtR(r) { return (r > 0 ? '+' : '') + r.toFixed(2) + 'R'; }
+  function colorOf(v) { return v > 0 ? 'var(--win)' : v < 0 ? 'var(--bad)' : 'var(--ink)'; }
+  function numOrNull(v) { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isFinite(n) ? n : null; }
+  function strArr(a) { return Array.isArray(a) ? a.map(String) : []; }
+  function fmtDay(iso) {
+    const d = parseISO(iso), opts = { day: 'numeric', month: 'short' };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+    return d.toLocaleDateString('en-IN', opts);
+  }
+  function toast(msg) {
+    const el = $('tj-toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+
+  function normalize(t) {
+    if (!t || typeof t !== 'object') return null;
+    const r = parseFloat(t.r);
+    if (isNaN(r) || typeof t.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) return null;
+    const g = Number(t.grade);
+    return {
+      id: t.id ? String(t.id) : uid(),
+      date: t.date,
+      instrument: String(t.instrument || '—'),
+      direction: t.direction === 'short' ? 'short' : 'long',
+      setup: String(t.setup || ''),
+      entry: numOrNull(t.entry), stop: numOrNull(t.stop), exit: numOrNull(t.exit),
+      r: r,
+      ruleFollowed: !!t.ruleFollowed,
+      behaviors: strArr(t.behaviors),
+      notes: String(t.notes || ''),
+      thesis: String(t.thesis || ''),
+      review: String(t.review || ''),
+      grade: g >= 1 && g <= 5 ? Math.round(g) : null,
+      categories: strArr(t.categories),
+      beforeImgs: strArr(t.beforeImgs),
+      afterImgs: strArr(t.afterImgs)
+    };
+  }
+
+  function classify(t) {
+    if (t.r === 0) return 'breakeven';
+    const win = t.r > 0;
+    if (t.ruleFollowed && win) return 'q-dw';
+    if (t.ruleFollowed && !win) return 'q-dl';
+    if (!t.ruleFollowed && win) return 'q-lw';
+    return 'q-ul';
+  }
+
+  function chrono(list) {
+    return list.map((t, i) => ({ t: t, i: i })).sort((a, b) => a.t.date < b.t.date ? -1 : a.t.date > b.t.date ? 1 : a.i - b.i).map(x => x.t);
+  }
+  function scoped() { return scope === 'all' ? trades : trades.filter(t => t.categories.indexOf(scope) !== -1); }
+
+  function metrics(list) {
+    const ordered = chrono(list);
+    const n = ordered.length;
+    const wins = ordered.filter(t => t.r > 0), losses = ordered.filter(t => t.r < 0);
+    const decisive = wins.length + losses.length;
+    const totalR = ordered.reduce((s, t) => s + t.r, 0);
+    const grossWin = wins.reduce((s, t) => s + t.r, 0);
+    const grossLoss = Math.abs(losses.reduce((s, t) => s + t.r, 0));
+    const avgWin = wins.length ? grossWin / wins.length : 0;
+    const avgLoss = losses.length ? grossLoss / losses.length : 0;
+    let cum = 0, peak = 0, maxDD = 0;
+    ordered.forEach(t => { cum += t.r; if (cum > peak) peak = cum; if (peak - cum > maxDD) maxDD = peak - cum; });
+    const followed = ordered.filter(t => t.ruleFollowed), broken = ordered.filter(t => !t.ruleFollowed);
+    const sum = (a) => a.reduce((s, t) => s + t.r, 0);
+    return {
+      n: n, wins: wins.length, losses: losses.length,
+      winRate: decisive ? wins.length / decisive * 100 : 0,
+      totalR: totalR, expectancy: n ? totalR / n : 0,
+      avgWin: avgWin, avgLoss: avgLoss,
+      payoff: avgLoss ? avgWin / avgLoss : null,
+      pf: grossLoss ? grossWin / grossLoss : (grossWin > 0 ? Infinity : null),
+      maxDD: maxDD,
+      best: n ? Math.max.apply(null, ordered.map(t => t.r)) : 0,
+      worst: n ? Math.min.apply(null, ordered.map(t => t.r)) : 0,
+      ruleRate: n ? followed.length / n * 100 : 0,
+      nFollowed: followed.length, nBroken: broken.length,
+      avgFollowed: followed.length ? sum(followed) / followed.length : null,
+      avgBroken: broken.length ? sum(broken) / broken.length : null,
+      rBroken: sum(broken)
+    };
+  }
+
+  // ---------- image storage (IndexedDB) ----------
+  function openIDB() {
+    return new Promise(function (res) {
+      if (!window.indexedDB) { res(null); return; }
+      try {
+        const rq = indexedDB.open('tj_images_v1', 1);
+        rq.onupgradeneeded = function () { rq.result.createObjectStore('imgs'); };
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = function () { res(null); };
+        rq.onblocked = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+  }
+  function idbReq(mode, fn) {
+    return new Promise(function (res, rej) {
+      if (!idb) { rej(new Error('no idb')); return; }
+      try {
+        const tx = idb.transaction('imgs', mode);
+        const rq = fn(tx.objectStore('imgs'));
+        tx.oncomplete = function () { res(rq ? rq.result : undefined); };
+        tx.onerror = function () { rej(tx.error); };
+        tx.onabort = function () { rej(tx.error); };
+      } catch (e) { rej(e); }
+    });
+  }
+  const idbPut = (id, v) => idbReq('readwrite', s => s.put(v, id));
+  const idbGet = (id) => idbReq('readonly', s => s.get(id));
+  const idbDel = (id) => idbReq('readwrite', s => s.delete(id));
+  const idbClear = () => idbReq('readwrite', s => s.clear());
+
+  async function getImage(id) {
+    if (imgCache.has(id)) return imgCache.get(id);
+    try {
+      const v = await idbGet(id);
+      if (v) { imgCache.set(id, v); return v; }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function hydrateImages(container) {
+    container.querySelectorAll('img[data-img-id]').forEach(function (img) {
+      getImage(img.dataset.imgId).then(function (url) {
+        if (url) img.src = url; else img.alt = 'Screenshot not found in this browser';
+      });
+    });
+  }
+
+  function fileToDataUrl(file) {
+    return new Promise(function (res, rej) {
+      const r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+      r.readAsDataURL(file);
+    });
+  }
+  async function compressImage(file) {
+    const src = await fileToDataUrl(file);
+    const img = await new Promise(function (res, rej) {
+      const i = new Image();
+      i.onload = function () { res(i); };
+      i.onerror = function () { rej(new Error('bad image')); };
+      i.src = src;
+    });
+    const MAX = 1600;
+    const sc = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * sc)), h = Math.max(1, Math.round(img.naturalHeight * sc));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+
+  async function addFiles(slot, files) {
+    const err = $('tj-error');
+    err.textContent = '';
+    if (!idb) { err.textContent = 'Screenshots need IndexedDB, which this browser is blocking (private mode or an embedded preview).'; return; }
+    const list = Array.prototype.slice.call(files).filter(f => f.type && f.type.indexOf('image/') === 0);
+    for (let i = 0; i < list.length; i++) {
+      if (pending[slot].length >= MAX_IMG_PER_SLOT) { err.textContent = 'You can add up to ' + MAX_IMG_PER_SLOT + ' screenshots per section.'; break; }
+      try {
+        const dataUrl = await compressImage(list[i]);
+        pending[slot].push({ id: uid(), dataUrl: dataUrl });
+      } catch (e) { err.textContent = 'One of those files could not be read as an image.'; }
+    }
+    renderPending(slot);
+    $('tj-det-shots').open = true;
+  }
+
+  function renderPending(slot) {
+    const wrap = $('tj-pend-' + slot);
+    wrap.innerHTML = '';
+    pending[slot].forEach(function (p, i) {
+      const d = document.createElement('div');
+      d.className = 'tj-thumb';
+      const im = document.createElement('img');
+      im.src = p.dataUrl; im.alt = slot + ' screenshot ' + (i + 1);
+      im.addEventListener('click', function () { openLightbox([{ url: p.dataUrl, label: (slot === 'before' ? 'Before' : 'After') + ' ' + (i + 1) + ' of ' + pending[slot].length }], 0); });
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tj-thumb-x'; b.textContent = '✕'; b.title = 'Remove'; b.setAttribute('aria-label', 'Remove screenshot');
+      b.addEventListener('click', function () { pending[slot].splice(i, 1); renderPending(slot); });
+      d.appendChild(im); d.appendChild(b);
+      wrap.appendChild(d);
+    });
+    $('tj-cnt-' + slot).textContent = pending[slot].length ? '(' + pending[slot].length + ')' : '';
+  }
+
+  // ---------- persistence ----------
+  function persist() {
+    if (!storageAvailable) return true;
+    const ok = lsSet(KEY, JSON.stringify(trades)) && lsSet(CAT_KEY, JSON.stringify(categories));
+    if (!ok) $('tj-error').textContent = 'Could not save. Browser storage may be full or blocked. Export a backup now.';
+    return ok;
+  }
+
+  // ---------- init ----------
+  async function init() {
+    $('tj-date').value = todayISO();
+    try { const k = '__tj_test__'; localStorage.setItem(k, '1'); localStorage.removeItem(k); storageAvailable = true; } catch (e) { storageAvailable = false; }
+
+    if (storageAvailable) {
+      try {
+        const raw = lsGet(KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        trades = (Array.isArray(arr) ? arr : []).map(normalize).filter(Boolean);
+      } catch (e) { trades = []; }
+      try { const c = JSON.parse(lsGet(CAT_KEY) || '[]'); categories = Array.isArray(c) ? c.map(String) : []; } catch (e) { categories = []; }
+      const rawLimit = lsGet(LIMIT_KEY);
+      dailyLimit = rawLimit ? parseFloat(rawLimit) : null;
+      if (dailyLimit !== null && isNaN(dailyLimit)) dailyLimit = null;
+    }
+    trades.forEach(t => t.categories.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); }));
+
+    idb = await openIDB();
+    if (!idb) $('tj-shot-note').textContent = 'Screenshots are unavailable: this browser is blocking IndexedDB (private mode or an embedded preview).';
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* ignore */ }
+
+    renderBehaviorChips();
+    setupCalculator();
+    setupSupport();
+    wireEvents();
+    renderAll();
+    renderStorageNote();
+  }
+
+  function renderStorageNote() {
+    const el = $('tj-storage-note');
+    if (!storageAvailable) {
+      el.textContent = 'This browser is blocking local storage (private mode or an embedded preview). Trades last only until you close the tab. Open the file in a normal browser window.';
+      el.style.color = 'var(--bad)';
+      return;
+    }
+    const base = 'Saved in this browser on this device. It is not synced anywhere.';
+    el.textContent = base;
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then(function (e) {
+          if (e && e.usage !== undefined) el.textContent = base + ' Using ' + (e.usage / 1048576).toFixed(1) + ' MB.';
+        });
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function setupSupport() {
+    const links = $('tj-support-links');
+    const mk = function (href, label, ext) {
+      const a = document.createElement('a');
+      a.className = 'tj-btn'; a.href = href; a.textContent = label; a.style.textDecoration = 'none';
+      if (ext) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      links.appendChild(a);
+    };
+    mk('upi://pay?pa=' + encodeURIComponent(SUPPORT_CONFIG.upiId) + '&pn=' + encodeURIComponent(SUPPORT_CONFIG.upiName) + '&cu=INR', 'Pay via UPI', false);
+    if (SUPPORT_CONFIG.paypalUsername) mk('https://www.paypal.me/' + encodeURIComponent(SUPPORT_CONFIG.paypalUsername), 'PayPal', true);
+    if (SUPPORT_CONFIG.razorpayLink) mk(SUPPORT_CONFIG.razorpayLink, 'Razorpay', true);
+    $('tj-upi-id-text').textContent = SUPPORT_CONFIG.upiId;
+    $('tj-copy-upi').addEventListener('click', async function () {
+      try { await navigator.clipboard.writeText(SUPPORT_CONFIG.upiId); $('tj-copy-upi').textContent = 'copied'; setTimeout(function () { $('tj-copy-upi').textContent = 'copy'; }, 1500); }
+      catch (e) { alert('UPI ID: ' + SUPPORT_CONFIG.upiId); }
+    });
+  }
+
+  function setupCalculator() {
+    const saved = lsGet(CALC_KEY);
+    if (saved) $('tj-calc-account').value = saved;
+    function compute() {
+      const account = parseFloat($('tj-calc-account').value), riskPct = parseFloat($('tj-calc-risk').value);
+      const entry = parseFloat($('tj-calc-entry').value), stop = parseFloat($('tj-calc-stop').value);
+      const out = $('tj-calc-result');
+      if (isNaN(account) || account <= 0 || isNaN(riskPct) || riskPct <= 0) { $('tj-calc-riskamt').value = ''; out.textContent = 'Enter account size and risk % to see position size.'; return; }
+      const riskAmount = account * (riskPct / 100);
+      $('tj-calc-riskamt').value = riskAmount.toFixed(2);
+      lsSet(CALC_KEY, String(account));
+      if (isNaN(entry) || isNaN(stop) || entry === stop) { out.innerHTML = 'Risking <span class="big">' + riskAmount.toFixed(2) + '</span>. Add entry and stop to get a position size.'; return; }
+      const size = riskAmount / Math.abs(entry - stop);
+      out.innerHTML = 'Size <span class="big">' + size.toFixed(4) + '</span> units (shares, lots or contracts), risking ' + riskAmount.toFixed(2) + ' (' + riskPct + '% of account)';
+    }
+    ['tj-calc-account', 'tj-calc-risk', 'tj-calc-entry', 'tj-calc-stop'].forEach(id => $(id).addEventListener('input', compute));
+    compute();
+  }
+
+  // ---------- tabs and drawer ----------
+  function setTab(name) {
+    ['overview', 'trades', 'insights', 'tools'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
+    root.querySelectorAll('.tj-tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'); });
+    window.scrollTo(0, 0);
+  }
+  function openDrawer(fresh) {
+    if (fresh && editingId) resetForm();
+    $('tj-drawer').classList.add('open');
+    $('tj-drawer-overlay').classList.add('open');
+    drawerOpen = true;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { try { $('tj-instrument').focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 240);
+  }
+  function closeDrawer() {
+    $('tj-drawer').classList.remove('open');
+    $('tj-drawer-overlay').classList.remove('open');
+    drawerOpen = false;
+    if (!$('tj-modal').classList.contains('show')) document.body.style.overflow = '';
+  }
+
+  // ---------- form ----------
+  function renderBehaviorChips() {
+    $('tj-behavior-wrap').innerHTML = BEHAVIOR_TAGS.map(tag => '<button type="button" class="tj-chip' + (selectedBehaviors.has(tag) ? ' sel-beh' : '') + '" data-behavior="' + escapeHtml(tag) + '">' + escapeHtml(tag) + '</button>').join('');
+  }
+  function renderCatChips() {
+    const wrap = $('tj-cat-chips');
+    if (!categories.length) { wrap.innerHTML = '<span class="tj-faint">No categories yet. Add one below, then tag trades with it.</span>'; return; }
+    wrap.innerHTML = categories.map(c => '<button type="button" class="tj-chip' + (selectedCats.has(c) ? ' sel-cat' : '') + '" data-cat="' + escapeHtml(c) + '">' + escapeHtml(c) + '</button>').join('');
+  }
+  function renderDatalists() {
+    const count = (arr) => { const m = {}; arr.filter(Boolean).forEach(x => { m[x] = (m[x] || 0) + 1; }); return Object.keys(m).sort((a, b) => m[b] - m[a]); };
+    $('tj-dl-instr').innerHTML = count(trades.map(t => t.instrument)).map(x => '<option value="' + escapeHtml(x) + '">').join('');
+    $('tj-dl-setup').innerHTML = count(trades.map(t => t.setup)).map(x => '<option value="' + escapeHtml(x) + '">').join('');
+  }
+
+  function addCategory(name) {
+    name = (name || '').trim();
+    if (!name) return;
+    const existing = categories.filter(c => c.toLowerCase() === name.toLowerCase())[0];
+    const use = existing || name;
+    if (!existing) categories.push(use);
+    selectedCats.add(use);
+    persist();
+    renderCatChips();
+    renderScope();
+  }
+
+  function computeR() {
+    const entry = parseFloat($('tj-entry').value), stop = parseFloat($('tj-stop').value), exit = parseFloat($('tj-exit').value);
+    if (isNaN(entry) || isNaN(stop) || isNaN(exit) || entry === stop) return;
+    const risk = direction === 'long' ? entry - stop : stop - entry;
+    if (risk <= 0) return;
+    const reward = direction === 'long' ? exit - entry : entry - exit;
+    $('tj-r').value = (reward / risk).toFixed(2);
+  }
+
+  function setDirection(d) {
+    direction = d;
+    root.querySelectorAll('[data-dir]').forEach(b => b.classList.remove('active-long', 'active-short'));
+    root.querySelector('[data-dir="' + d + '"]').classList.add(d === 'long' ? 'active-long' : 'active-short');
+  }
+  function setRule(v) {
+    ruleFollowed = v;
+    root.querySelectorAll('[data-rule]').forEach(b => b.classList.remove('active-yes', 'active-no'));
+    if (v === null) return;
+    root.querySelector('[data-rule="' + (v ? 'yes' : 'no') + '"]').classList.add(v ? 'active-yes' : 'active-no');
+  }
+  function setGrade(g) {
+    grade = g;
+    root.querySelectorAll('[data-grade]').forEach(b => b.classList.toggle('active-grade', g !== null && Number(b.dataset.grade) === g));
+  }
+
+  function resetForm() {
+    $('tj-form').reset();
+    $('tj-date').value = todayISO();
+    setDirection('long'); setRule(null); setGrade(null);
+    editingId = null; selectedBehaviors = new Set(); selectedCats = new Set();
+    pending = { before: [], after: [] }; originalImgIds = [];
+    renderPending('before'); renderPending('after');
+    renderBehaviorChips(); renderCatChips();
+    $('tj-det-mind').open = false; $('tj-det-shots').open = false;
+    $('tj-submit-btn').textContent = 'Save trade';
+    $('tj-drawer-title').textContent = 'Log a trade';
+    $('tj-editing-banner').style.display = 'none';
+    $('tj-error').textContent = '';
+  }
+
+  async function submitForm(e) {
+    e.preventDefault();
+    const err = $('tj-error');
+    err.textContent = '';
+    const instrument = $('tj-instrument').value.trim();
+    const rVal = parseFloat($('tj-r').value);
+    const date = $('tj-date').value;
+    if (!date) { err.textContent = 'Pick a date.'; return; }
+    if (!instrument) { err.textContent = 'Add an instrument.'; return; }
+    if (isNaN(rVal)) { err.textContent = 'Enter entry, stop and exit, or type the result in R.'; return; }
+    if (ruleFollowed === null) { err.textContent = 'Say whether you followed your rule.'; return; }
+
+    const btn = $('tj-submit-btn');
+    btn.disabled = true;
+    try {
+      const allPending = pending.before.concat(pending.after);
+      if (allPending.length) {
+        await Promise.all(allPending.map(p => idbPut(p.id, p.dataUrl).then(() => imgCache.set(p.id, p.dataUrl))));
+      }
+      const wasEdit = !!editingId;
+      const trade = {
+        id: editingId || uid(),
+        date: date, instrument: instrument, direction: direction,
+        setup: $('tj-setup').value.trim(),
+        entry: numOrNull($('tj-entry').value), stop: numOrNull($('tj-stop').value), exit: numOrNull($('tj-exit').value),
+        r: rVal, ruleFollowed: ruleFollowed,
+        behaviors: Array.from(selectedBehaviors),
+        notes: $('tj-notes').value.trim(), thesis: $('tj-thesis').value.trim(), review: $('tj-review').value.trim(),
+        grade: grade,
+        categories: Array.from(selectedCats),
+        beforeImgs: pending.before.map(p => p.id), afterImgs: pending.after.map(p => p.id)
+      };
+      const keep = new Set(trade.beforeImgs.concat(trade.afterImgs));
+      const removed = originalImgIds.filter(id => !keep.has(id));
+      if (wasEdit) {
+        const idx = trades.findIndex(t => t.id === editingId);
+        if (idx !== -1) trades[idx] = trade; else trades.push(trade);
+      } else {
+        trades.push(trade);
+      }
+      if (!persist()) { btn.disabled = false; return; }
+      removed.forEach(id => { imgCache.delete(id); idbDel(id).catch(function () {}); });
+      resetForm();
+      closeDrawer();
+      renderAll();
+      toast(wasEdit ? 'Trade updated' : 'Trade saved');
+    } catch (ex) {
+      err.textContent = 'Could not save the screenshots. Try fewer or smaller images.';
+    }
+    btn.disabled = false;
+  }
+
+  async function startEdit(id) {
+    const t = trades.find(x => x.id === id);
+    if (!t) return;
+    closeModal();
+    resetForm();
+    editingId = id;
+    $('tj-date').value = t.date; $('tj-instrument').value = t.instrument; $('tj-setup').value = t.setup;
+    $('tj-entry').value = t.entry !== null ? t.entry : ''; $('tj-stop').value = t.stop !== null ? t.stop : ''; $('tj-exit').value = t.exit !== null ? t.exit : '';
+    $('tj-r').value = t.r;
+    $('tj-notes').value = t.notes; $('tj-thesis').value = t.thesis; $('tj-review').value = t.review;
+    setDirection(t.direction); setRule(t.ruleFollowed); setGrade(t.grade);
+    selectedBehaviors = new Set(t.behaviors); selectedCats = new Set(t.categories);
+    t.categories.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); });
+    renderBehaviorChips(); renderCatChips();
+    if (t.notes || t.thesis || t.review || t.behaviors.length || t.grade) $('tj-det-mind').open = true;
+    originalImgIds = t.beforeImgs.concat(t.afterImgs);
+    $('tj-submit-btn').textContent = 'Update trade';
+    $('tj-drawer-title').textContent = 'Edit trade';
+    $('tj-editing-banner').style.display = 'flex';
+    openDrawer(false);
+    for (const slot of ['before', 'after']) {
+      const ids = slot === 'before' ? t.beforeImgs : t.afterImgs;
+      for (const iid of ids) { const url = await getImage(iid); if (url) pending[slot].push({ id: iid, dataUrl: url }); }
+      renderPending(slot);
+    }
+    if (originalImgIds.length) $('tj-det-shots').open = true;
+  }
+
+  async function deleteTrade(id) {
+    const t = trades.find(x => x.id === id);
+    if (!t) return;
+    if (!confirm('Delete this ' + t.instrument + ' trade from ' + t.date + '? This cannot be undone.')) return;
+    trades = trades.filter(x => x.id !== id);
+    persist();
+    t.beforeImgs.concat(t.afterImgs).forEach(iid => { imgCache.delete(iid); idbDel(iid).catch(function () {}); });
+    if (editingId === id) resetForm();
+    closeModal();
+    renderAll();
+    toast('Trade deleted');
+  }
+
+  // ---------- modal / lightbox ----------
+  function openModal(html) {
+    $('tj-modal-box').innerHTML = html;
+    $('tj-modal').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    hydrateImages($('tj-modal-box'));
+    const f = $('tj-modal-box').querySelector('button'); if (f) f.focus();
+  }
+  function closeModal() {
+    $('tj-modal').classList.remove('show');
+    if (!drawerOpen) document.body.style.overflow = '';
+    detailId = null;
+  }
+
+  function openDetail(id) {
+    const t = trades.find(x => x.id === id);
+    if (!t) return;
+    detailId = id;
+    const cls = classify(t);
+    const verdict = { 'q-dw': 'Disciplined win', 'q-dl': 'Disciplined loss, good process', 'q-lw': 'Lucky win, rule broken', 'q-ul': 'Undisciplined loss', breakeven: 'Breakeven' }[cls];
+    const sec = (title, body) => body ? '<div class="m-sec"><h3>' + title + '</h3>' + body + '</div>' : '';
+    const imgs = (ids, label, off) => ids.length ? '<div class="m-sec"><h3>' + label + '</h3><div class="m-grid">' + ids.map((iid, i) => '<img data-img-id="' + escapeHtml(iid) + '" data-g="' + (off + i) + '" alt="' + label + ' screenshot ' + (i + 1) + '">').join('') + '</div></div>' : '';
+    const prices = (t.entry !== null || t.stop !== null || t.exit !== null) ? '<div class="m-dim">Entry ' + (t.entry !== null ? t.entry : '—') + ', stop ' + (t.stop !== null ? t.stop : '—') + ', exit ' + (t.exit !== null ? t.exit : '—') + '</div>' : '';
+    openModal(
+      '<div class="m-head"><div><h2>' + escapeHtml(t.instrument) + ' ' + (t.direction === 'long' ? 'long' : 'short') + '</h2>' +
+      '<div class="m-dim">' + escapeHtml(fmtDay(t.date)) + (t.setup ? ', ' + escapeHtml(t.setup) : '') + '</div></div>' +
+      '<div><div class="m-big" style="color:' + colorOf(t.r) + '">' + fmtR(t.r) + '</div><div class="m-dim" style="text-align:right">' + verdict + '</div></div></div>' +
+      prices +
+      (t.grade ? '<div class="m-sec"><h3>Execution quality</h3><p>' + t.grade + ' out of 5</p></div>' : '') +
+      (t.categories.length ? '<div class="m-sec"><h3>Categories</h3>' + t.categories.map(c => '<span class="tj-cat-pill">' + escapeHtml(c) + '</span>').join('') + '</div>' : '') +
+      (t.behaviors.length ? '<div class="m-sec"><h3>Behavior</h3>' + t.behaviors.map(b => '<span class="tj-tag-pill">' + escapeHtml(b) + '</span>').join('') + '</div>' : '') +
+      sec('Plan before the trade', t.thesis ? '<p>' + escapeHtml(t.thesis) + '</p>' : '') +
+      sec('Notes', t.notes ? '<p>' + escapeHtml(t.notes) + '</p>' : '') +
+      sec('Review after the trade', t.review ? '<p>' + escapeHtml(t.review) + '</p>' : '') +
+      imgs(t.beforeImgs, 'Before', 0) + imgs(t.afterImgs, 'After', t.beforeImgs.length) +
+      '<div class="m-btns"><button class="primary" data-m="edit">Edit</button><button class="danger" data-m="delete">Delete</button><button data-m="close">Close</button></div>'
+    );
+  }
+
+  function openManageCats() {
+    if (!categories.length) { openModal('<div class="m-head"><h2>Categories</h2></div><p class="m-dim">No categories yet. Add one from the trade form.</p><div class="m-btns"><button data-m="close">Close</button></div>'); return; }
+    openModal('<div class="m-head"><h2>Manage categories</h2></div>' +
+      categories.map((c, i) => {
+        const n = trades.filter(t => t.categories.indexOf(c) !== -1).length;
+        return '<div class="m-cats-row"><span>' + escapeHtml(c) + ' <span class="m-dim">' + n + ' trade' + (n === 1 ? '' : 's') + '</span></span><span><button data-m="rename" data-i="' + i + '">Rename</button> <button class="danger" data-m="delcat" data-i="' + i + '">Delete</button></span></div>';
+      }).join('') +
+      '<p class="m-dim" style="margin-top:12px">Deleting a category never deletes the trades in it.</p><div class="m-btns"><button data-m="close">Done</button></div>');
+  }
+
+  function renameCategory(i) {
+    const old = categories[i];
+    const input = prompt('Rename category "' + old + '" to:', old);
+    if (input === null) return;
+    const name = input.trim();
+    if (!name || name === old) return;
+    if (categories.some((c, j) => j !== i && c.toLowerCase() === name.toLowerCase())) { alert('A category with that name already exists.'); return; }
+    categories[i] = name;
+    trades.forEach(t => { t.categories = t.categories.map(c => c === old ? name : c); });
+    if (scope === old) scope = name;
+    if (selectedCats.has(old)) { selectedCats.delete(old); selectedCats.add(name); }
+    persist(); renderAll(); openManageCats();
+  }
+  function deleteCategory(i) {
+    const old = categories[i];
+    if (!confirm('Delete category "' + old + '"? Trades stay, they just lose this label.')) return;
+    categories.splice(i, 1);
+    trades.forEach(t => { t.categories = t.categories.filter(c => c !== old); });
+    if (scope === old) scope = 'all';
+    selectedCats.delete(old);
+    persist(); renderAll(); openManageCats();
+  }
+
+  async function openLightbox(list, index) {
+    lbList = list; lbIndex = index;
+    $('tj-lightbox').classList.add('show');
+    await showLb();
+  }
+  async function showLb() {
+    const item = lbList[lbIndex];
+    if (!item) return;
+    const url = item.url || await getImage(item.id);
+    $('lb-img').src = url || '';
+    $('lb-img').alt = item.label || 'Screenshot';
+    $('lb-cap').textContent = item.label || '';
+    const multi = lbList.length > 1;
+    $('lb-prev').style.display = multi ? '' : 'none';
+    $('lb-next').style.display = multi ? '' : 'none';
+  }
+  function closeLightbox() { $('tj-lightbox').classList.remove('show'); $('lb-img').src = ''; }
+  function stepLb(d) { if (lbList.length < 2) return; lbIndex = (lbIndex + d + lbList.length) % lbList.length; showLb(); }
+
+  // ---------- rendering ----------
+  function renderAll() {
+    if (scope !== 'all' && categories.indexOf(scope) === -1) scope = 'all';
+    renderScope(); renderCatChips(); renderDatalists();
+    renderHero(); renderBackupBanner();
+    renderChart(); renderCalendar();
+    renderEdge(); renderSetupPerformance(); renderWeekday(); renderBehaviorStats(); renderCategoryCompare(); renderWeeklyReview();
+    renderTable();
+  }
+
+  function renderScope() {
+    const sel = $('tj-scope-select');
+    if (!categories.length) { sel.style.display = 'none'; sel.innerHTML = ''; return; }
+    sel.style.display = '';
+    const cnt = (c) => trades.filter(t => t.categories.indexOf(c) !== -1).length;
+    sel.innerHTML = '<option value="all">All trades</option>' +
+      categories.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + ' (' + cnt(c) + ')</option>').join('') +
+      '<option value="__manage">Manage categories…</option>';
+    sel.value = scope;
+  }
+
+  function renderHero() {
+    const list = scoped(), m = metrics(list), n = list.length;
+    const hero = $('tj-hero');
+    if (!n) {
+      hero.innerHTML = '<div class="tj-hero-line"><div class="tj-disc">' + (trades.length ? 'None here' : 'Start here') + '</div></div>' +
+        '<p class="tj-hero-sentence" style="margin:14px 0 0;max-width:46ch">' + (trades.length ? 'No trades are tagged with this category yet.' : 'Log a trade and say whether you followed your rule. The result comes second: that split is what this journal tracks.') + '</p>' +
+        (trades.length ? '' : '<p style="margin:18px 0 0"><button class="tj-cta" type="button" data-act="open-log">Log your first trade</button></p>');
+    } else {
+      const ord = chrono(list), recent = ord.slice(-TAPE_N);
+      const counts = { 'q-dw': 0, 'q-dl': 0, 'q-lw': 0, 'q-ul': 0, breakeven: 0 };
+      list.forEach(t => counts[classify(t)]++);
+      const tape = recent.map(t => {
+        const cls = classify(t), h = t.r === 0 ? 3 : Math.round(4 + Math.min(1, Math.abs(t.r) / 3) * 28);
+        return '<button type="button" class="tk ' + cls + '" data-open="' + escapeHtml(t.id) + '" title="' + escapeHtml(t.date + ' ' + t.instrument + ' ' + fmtR(t.r) + (t.ruleFollowed ? ', followed rule' : ', broke rule')) + '" aria-label="' + escapeHtml(t.instrument + ' ' + fmtR(t.r)) + '"><i class="' + (t.r >= 0 ? 'up' : 'dn') + '" style="height:' + h + 'px"></i></button>';
+      }).join('');
+      const lg = (cls, label) => '<span><i class="dot ' + cls + '"></i>' + label + ' <b>' + counts[cls] + '</b></span>';
+      hero.innerHTML =
+        '<div class="tj-hero-line"><div class="tj-disc">' + Math.round(m.ruleRate) + '<small>%</small></div>' +
+        '<div class="tj-hero-sentence">followed your rule on ' + m.nFollowed + ' of ' + n + ' trade' + (n === 1 ? '' : 's') + (scope !== 'all' ? ' in ' + escapeHtml(scope) : '') + '</div></div>' +
+        '<div class="tj-tape" role="group" aria-label="Your last ' + recent.length + ' trades. Height shows the result in R, colour shows the process.">' + tape + '</div>' +
+        '<div class="tj-legend">' + lg('q-dw', 'Disciplined wins') + lg('q-dl', 'Disciplined losses') + lg('q-lw', 'Lucky wins') + lg('q-ul', 'Undisciplined losses') +
+        (n > TAPE_N ? '<span class="tj-faint">Tape shows the last ' + TAPE_N + ' trades</span>' : '') + '</div>';
+    }
+
+    // key numbers; "Today" and the daily limit always use ALL trades
+    const tStr = todayISO();
+    const todayR = trades.filter(t => t.date === tStr).reduce((s, t) => s + t.r, 0);
+    const item = (val, label, color) => '<div><div class="tj-num-val" style="' + (color ? 'color:' + color : '') + '">' + val + '</div><div class="tj-num-label">' + label + '</div></div>';
+    $('tj-nums').innerHTML =
+      item(n ? fmtR(m.totalR) : '—', 'Total result', n ? colorOf(m.totalR) : '') +
+      item(n ? fmtR(m.expectancy) : '—', 'Average per trade', n ? colorOf(m.expectancy) : '') +
+      item(n ? m.winRate.toFixed(0) + '%' : '—', 'Win rate') +
+      item(trades.length ? fmtR(todayR) : '—', 'Today' + (dailyLimit ? ' (limit -' + dailyLimit + 'R)' : '') + ' <button type="button" class="tj-link" id="tj-set-limit">' + (dailyLimit ? 'change' : 'set a limit') + '</button>', trades.length ? colorOf(todayR) : '');
+
+    const banner = $('tj-daily-banner');
+    if (dailyLimit && todayR <= -dailyLimit) {
+      banner.className = 'tj-banner show';
+      banner.textContent = "You've hit your daily loss limit (" + fmtR(todayR) + ' of -' + dailyLimit + 'R). Worth stepping away for today.';
+    } else if (dailyLimit && todayR < 0 && Math.abs(todayR) >= dailyLimit * 0.7) {
+      banner.className = 'tj-banner show warn';
+      banner.textContent = 'Close to your daily limit: ' + fmtR(todayR) + ' of -' + dailyLimit + 'R.';
+    } else { banner.className = 'tj-banner'; banner.textContent = ''; }
+  }
+
+  function renderBackupBanner() {
+    const el = $('tj-backup-banner');
+    if (!storageAvailable || !trades.length) { el.className = 'tj-banner warn'; el.innerHTML = ''; return; }
+    const last = parseInt(lsGet(BACKUP_KEY) || '0', 10);
+    const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+    if (days === null || days >= 14) {
+      el.className = 'tj-banner warn show';
+      el.innerHTML = '<span>' + (days === null ? 'You have no backup yet.' : 'Your last backup was ' + days + ' days ago.') + ' This journal lives only in this browser, so clearing site data would erase it.</span><button type="button" data-act="backup">Export backup</button>';
+    } else { el.className = 'tj-banner warn'; el.innerHTML = ''; }
+  }
+
+  function renderEdge() {
+    const el = $('tj-edge'), list = scoped();
+    if (!list.length) { el.innerHTML = '<p class="tj-empty">Edge numbers appear once you log trades.</p>'; return; }
+    const m = metrics(list);
+    const pf = m.pf === null ? '—' : m.pf === Infinity ? '∞' : m.pf.toFixed(2);
+    const row = (l, v, c) => '<div><dt>' + l + '</dt><dd' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</dd></div>';
+    const without = m.totalR - m.rBroken;
+    const note = m.nBroken === 0
+      ? 'You followed your rule on every trade here.'
+      : 'You broke your rule on <b>' + m.nBroken + '</b> trade' + (m.nBroken === 1 ? '' : 's') + ', netting <b style="color:' + colorOf(m.rBroken) + '">' + fmtR(m.rBroken) + '</b>. Without them your total would be <b style="color:' + colorOf(without) + '">' + fmtR(without) + '</b> instead of ' + fmtR(m.totalR) + '.';
+    el.innerHTML = '<dl class="tj-dl">' +
+      row('Profit factor', pf) +
+      row('Max drawdown', m.maxDD ? '-' + m.maxDD.toFixed(2) + 'R' : '0.00R', m.maxDD ? 'var(--bad)' : '') +
+      row('Average win', m.wins ? fmtR(m.avgWin) : '—', m.wins ? 'var(--win)' : '') +
+      row('Average loss', m.losses ? '-' + m.avgLoss.toFixed(2) + 'R' : '—', m.losses ? 'var(--bad)' : '') +
+      row('Payoff ratio', m.payoff === null ? '—' : m.payoff.toFixed(2)) +
+      row('Wins and losses', m.wins + ' and ' + m.losses) +
+      row('Best trade', fmtR(m.best), m.best > 0 ? 'var(--win)' : '') +
+      row('Worst trade', fmtR(m.worst), m.worst < 0 ? 'var(--bad)' : '') +
+      row('Average when you followed the rule', m.avgFollowed === null ? '—' : fmtR(m.avgFollowed) + ' (' + m.nFollowed + ')', m.avgFollowed === null ? '' : colorOf(m.avgFollowed)) +
+      row('Average when you broke it', m.avgBroken === null ? '—' : fmtR(m.avgBroken) + ' (' + m.nBroken + ')', m.avgBroken === null ? '' : colorOf(m.avgBroken)) +
+      '</dl><p class="tj-note">' + note + '</p>';
+  }
+
+  function renderChart() {
+    const el = $('tj-chart'), list = chrono(scoped());
+    if (!list.length) { el.innerHTML = '<p class="tj-empty">Your equity curve appears after your first trade.</p>'; return; }
+    const width = 600, height = 230, padL = 38, padR = 12, padT = 14, padB = 26;
+    let cum = 0;
+    const pts = list.map(t => { cum += t.r; return { v: cum, cls: classify(t), r: t.r, id: t.id, date: t.date, ins: t.instrument }; });
+    const maxY = Math.max(0, ...pts.map(p => p.v)), minY = Math.min(0, ...pts.map(p => p.v));
+    const rangeY = (maxY - minY) || 1;
+    const stepX = pts.length > 1 ? (width - padL - padR) / (pts.length - 1) : 0;
+    const sy = v => height - padB - ((v - minY) / rangeY) * (height - padT - padB);
+    const coords = pts.map((p, i) => Object.assign({ x: pts.length > 1 ? padL + i * stepX : (padL + width - padR) / 2, y: sy(p.v) }, p));
+    const zeroY = sy(0);
+    const pathD = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ');
+    const last = coords[coords.length - 1];
+    const areaD = pathD + ' L' + last.x.toFixed(1) + ',' + zeroY.toFixed(1) + ' L' + coords[0].x.toFixed(1) + ',' + zeroY.toFixed(1) + ' Z';
+    const colorMap = { 'q-dw': 'var(--win)', 'q-dl': 'var(--disc-loss)', 'q-lw': 'var(--luck)', 'q-ul': 'var(--bad)', breakeven: 'var(--neutral)' };
+    const lineColor = cum >= 0 ? 'var(--win)' : 'var(--bad)';
+    const dotR = pts.length > 60 ? 2.5 : 4;
+    const dots = coords.map((c, i) => '<circle data-id="' + escapeHtml(c.id) + '" cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + dotR + '" fill="' + colorMap[c.cls] + '"><title>#' + (i + 1) + ', ' + escapeHtml(c.date) + ', ' + escapeHtml(c.ins) + ', ' + fmtR(c.r) + ' (running ' + fmtR(c.v) + ')</title></circle>').join('');
+    const lbl = (v, y) => '<text x="' + (padL - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="var(--faint)">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</text>';
+    el.innerHTML = '<svg class="tj-chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Equity curve in R over ' + list.length + ' trades, now ' + fmtR(cum) + '">' +
+      '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="var(--line)" stroke-dasharray="4 4"/>' +
+      lbl(0, zeroY) + (maxY > 0 ? lbl(maxY, sy(maxY)) : '') + (minY < 0 ? lbl(minY, sy(minY)) : '') +
+      '<path d="' + areaD + '" fill="var(--ink)" opacity="0.05"/><path d="' + pathD + '" fill="none" stroke="' + lineColor + '" stroke-width="2" stroke-linejoin="round"/>' + dots +
+      '<text x="' + padL + '" y="' + (height - 6) + '" font-size="11" fill="var(--faint)">' + escapeHtml(fmtDay(list[0].date)) + '</text>' +
+      '<text x="' + (width - padR) + '" y="' + (height - 6) + '" text-anchor="end" font-size="11" fill="var(--faint)">' + escapeHtml(fmtDay(list[list.length - 1].date)) + '</text></svg>' +
+      '<p class="tj-faint" style="margin:8px 0 0">Select a dot to open that trade.</p>';
+  }
+
+  function renderCalendar() {
+    const el = $('tj-calendar'), list = scoped();
+    const byDay = {};
+    list.forEach(t => { const d = byDay[t.date] || (byDay[t.date] = { r: 0, n: 0 }); d.r += t.r; d.n++; });
+    const y = calMonth.getFullYear(), m = calMonth.getMonth();
+    const offset = (new Date(y, m, 1).getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+    let monthR = 0, monthN = 0;
+    let cells = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => '<div class="tj-cal-dow" aria-hidden="true">' + d + '</div>').join('');
+    for (let i = 0; i < offset; i++) cells += '<div class="tj-cal-cell empty"></div>';
+    const tStr = todayISO();
+    for (let d = 1; d <= days; d++) {
+      const key = y + '-' + pad(m + 1) + '-' + pad(d), info = byDay[key];
+      const isToday = key === tStr ? ' today' : '';
+      if (info) {
+        monthR += info.r; monthN += info.n;
+        const a = Math.min(0.7, 0.2 + Math.abs(info.r) / 4 * 0.5).toFixed(2);
+        cells += '<button type="button" class="tj-cal-cell ' + (info.r > 0 ? 'pos' : info.r < 0 ? 'neg' : '') + isToday + '" data-day="' + key + '" style="--a:' + a + '" aria-label="' + key + ': ' + fmtR(info.r) + ' over ' + info.n + ' trade' + (info.n > 1 ? 's' : '') + '"><span>' + d + '</span><span class="v">' + (info.r > 0 ? '+' : '') + info.r.toFixed(1) + '</span></button>';
+      } else {
+        cells += '<div class="tj-cal-cell' + isToday + '"><span>' + d + '</span></div>';
+      }
+    }
+    el.innerHTML = '<div class="tj-cal-head"><button type="button" class="tj-icon" data-cal="-1" aria-label="Previous month">‹</button>' +
+      '<div style="text-align:center"><div class="tj-cal-title">' + calMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) + '</div>' +
+      '<div class="tj-faint" style="color:' + (monthN ? colorOf(monthR) : 'var(--faint)') + '">' + (monthN ? fmtR(monthR) + ' from ' + monthN + ' trade' + (monthN > 1 ? 's' : '') : 'No trades') + '</div></div>' +
+      '<button type="button" class="tj-icon" data-cal="1" aria-label="Next month">›</button></div>' +
+      '<div class="tj-cal-grid">' + cells + '</div>';
+  }
+
+  function renderSetupPerformance() {
+    const el = $('tj-setup-perf'), list = scoped();
+    if (!list.length) { el.innerHTML = '<p class="tj-empty">Setup results appear once you log trades.</p>'; return; }
+    const groups = {};
+    list.forEach(t => { const k = t.setup.trim() || 'No setup'; (groups[k] = groups[k] || []).push(t); });
+    const rows = Object.keys(groups).map(name => ({ name: name, m: metrics(groups[name]) })).sort((a, b) => b.m.expectancy - a.m.expectancy);
+    el.innerHTML = '<div class="tj-list">' + rows.map(r => '<div class="tj-row"><div class="tj-row-name">' + escapeHtml(r.name) + '</div><div class="tj-row-m">' + r.m.n + ' trade' + (r.m.n === 1 ? '' : 's') + '</div><div class="tj-row-m">' + r.m.winRate.toFixed(0) + '% win</div><div class="tj-row-m" style="color:' + colorOf(r.m.expectancy) + '">' + fmtR(r.m.expectancy) + ' avg</div></div>').join('') + '</div>';
+  }
+
+  function renderWeekday() {
+    const el = $('tj-weekday'), list = scoped();
+    if (!list.length) { el.innerHTML = '<p class="tj-empty">Weekday results appear once you log trades.</p>'; return; }
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const agg = names.map(() => ({ r: 0, n: 0 }));
+    list.forEach(t => { const i = (parseISO(t.date).getDay() + 6) % 7; agg[i].r += t.r; agg[i].n++; });
+    const show = names.map((n, i) => ({ n: n, a: agg[i], i: i })).filter(x => x.i < 5 || x.a.n > 0);
+    const maxAbs = Math.max(0.0001, ...show.map(x => Math.abs(x.a.r)));
+    el.innerHTML = show.map(x => '<div class="tj-bar-row"><span>' + x.n + '</span><div class="tj-bar-track"><div class="tj-bar-fill" style="width:' + (Math.abs(x.a.r) / maxAbs * 100).toFixed(0) + '%;background:' + (x.a.r >= 0 ? 'var(--win)' : 'var(--bad)') + '"></div></div><span style="text-align:right;color:' + (x.a.n ? colorOf(x.a.r) : 'var(--faint)') + '">' + (x.a.n ? fmtR(x.a.r) : '—') + ' <span class="tj-faint">(' + x.a.n + ')</span></span></div>').join('');
+  }
+
+  function renderBehaviorStats() {
+    const el = $('tj-behavior-stats'), counts = {};
+    scoped().forEach(t => t.behaviors.forEach(tag => { const c = counts[tag] || (counts[tag] = { count: 0, losses: 0 }); c.count++; if (t.r < 0) c.losses++; }));
+    const rows = Object.keys(counts).sort((a, b) => counts[b].count - counts[a].count);
+    if (!rows.length) { el.innerHTML = '<p class="tj-empty">Tag trades with what you felt or did, and patterns show up here.</p>'; return; }
+    el.innerHTML = '<div>' + rows.map(tag => '<div class="tj-beh-row"><span>' + escapeHtml(tag) + '</span><span class="tj-dim">' + counts[tag].count + ' time' + (counts[tag].count === 1 ? '' : 's') + ', ' + Math.round(counts[tag].losses / counts[tag].count * 100) + '% lost</span></div>').join('') + '</div>';
+  }
+
+  function renderCategoryCompare() {
+    const card = $('tj-catcmp-card'), el = $('tj-catcmp');
+    if (!categories.length) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    const rows = categories.map(c => ({ name: c, m: metrics(trades.filter(t => t.categories.indexOf(c) !== -1)) })).filter(r => r.m.n > 0).sort((a, b) => b.m.expectancy - a.m.expectancy);
+    if (!rows.length) { el.innerHTML = '<p class="tj-empty">Tag trades with a category to compare them here.</p>'; return; }
+    el.innerHTML = '<div class="tj-list">' + rows.map(r => '<div class="tj-row click" tabindex="0" role="button" data-scope="' + escapeHtml(r.name) + '" title="Focus the dashboard on this category"><div class="tj-row-name">' + escapeHtml(r.name) + '</div><div class="tj-row-m">' + r.m.n + ' trade' + (r.m.n === 1 ? '' : 's') + '</div><div class="tj-row-m" style="color:' + colorOf(r.m.totalR) + '">' + fmtR(r.m.totalR) + '</div><div class="tj-row-m" style="color:' + colorOf(r.m.expectancy) + '">' + fmtR(r.m.expectancy) + ' avg</div></div>').join('') + '</div>';
+  }
+
+  function weekStart(dateStr) {
+    const d = parseISO(dateStr), day = d.getDay();
+    d.setDate(d.getDate() + (day === 0 ? -6 : 1) - day);
+    return localISO(d);
+  }
+  function computeStreaks(list) {
+    const o = chrono(list);
+    let current = 0;
+    for (let i = o.length - 1; i >= 0; i--) { if (o[i].ruleFollowed) current++; else break; }
+    let best = 0, run = 0;
+    o.forEach(t => { if (t.ruleFollowed) { run++; best = Math.max(best, run); } else run = 0; });
+    return { current: current, best: best };
+  }
+  function renderWeeklyReview() {
+    const el = $('tj-weekly-review'), list = scoped();
+    if (!list.length) { el.innerHTML = '<p class="tj-empty">Your weekly breakdown appears once you log trades.</p>'; return; }
+    const s = computeStreaks(list), groups = {};
+    list.forEach(t => { const wk = weekStart(t.date); (groups[wk] = groups[wk] || []).push(t); });
+    const weeks = Object.keys(groups).sort().reverse().slice(0, 8);
+    const rows = weeks.map(wk => {
+      const l = groups[wk], rr = l.filter(t => t.ruleFollowed).length / l.length * 100, tr = l.reduce((a, t) => a + t.r, 0);
+      const st = parseISO(wk), en = new Date(st); en.setDate(en.getDate() + 6);
+      const f = d => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      return '<div class="tj-row"><div class="tj-row-name">' + f(st) + ' to ' + f(en) + '</div><div class="tj-row-m">' + l.length + ' trade' + (l.length === 1 ? '' : 's') + '</div><div class="tj-row-m">' + rr.toFixed(0) + '% followed</div><div class="tj-row-m" style="color:' + colorOf(tr) + '">' + fmtR(tr) + '</div></div>';
+    }).join('');
+    el.innerHTML = '<div class="tj-streaks"><div><div class="tj-streak-num">' + s.current + '</div><div class="tj-num-label">trades in a row following your rule</div></div><div><div class="tj-streak-num">' + s.best + '</div><div class="tj-num-label">best run so far</div></div></div><div class="tj-list">' + rows + '</div>';
+  }
+
+  function filteredRows() {
+    let rows = scoped().slice();
+    const outcome = $('tj-outcome').value;
+    if (outcome !== 'all') rows = rows.filter(t => classify(t) === outcome);
+    const q = $('tj-search').value.trim().toLowerCase();
+    if (q) rows = rows.filter(t => [t.instrument, t.setup, t.notes, t.thesis, t.review, t.behaviors.join(' '), t.categories.join(' ')].join(' ').toLowerCase().indexOf(q) !== -1);
+    const from = $('tj-from').value, to = $('tj-to').value;
+    if (from) rows = rows.filter(t => t.date >= from);
+    if (to) rows = rows.filter(t => t.date <= to);
+    const sort = $('tj-sort').value;
+    const ordered = chrono(rows);
+    if (sort === 'date-desc') return ordered.reverse();
+    if (sort === 'date-asc') return ordered;
+    return ordered.sort((a, b) => sort === 'r-desc' ? b.r - a.r : a.r - b.r);
+  }
+
+  function renderTable() {
+    const wrap = $('tj-table-wrap');
+    if (!trades.length) { wrap.innerHTML = '<p class="tj-empty">No trades yet. Use Log trade to add your first one.</p>'; return; }
+    const all = filteredRows();
+    if (!all.length) { wrap.innerHTML = '<p class="tj-empty">No trades match these filters. Clear a filter to see more.</p>'; return; }
+    const rows = all.slice(0, visibleCount);
+    const tr = rows.map(t => {
+      const rClass = t.r > 0 ? 'r-pos' : t.r < 0 ? 'r-neg' : 'r-zero';
+      const shots = t.beforeImgs.length + t.afterImgs.length;
+      return '<tr class="tj-trade-row ' + classify(t) + '" data-id="' + escapeHtml(t.id) + '" tabindex="0">' +
+        '<td>' + escapeHtml(fmtDay(t.date)) + '</td>' +
+        '<td><div>' + escapeHtml(t.instrument) + '</div><div class="sub">' + (t.direction === 'long' ? 'Long' : 'Short') + '</div></td>' +
+        '<td>' + (escapeHtml(t.setup) || '<span class="sub">None</span>') + '</td>' +
+        '<td class="' + rClass + '">' + fmtR(t.r) + '</td>' +
+        '<td><span class="rule' + (t.ruleFollowed ? '' : ' no') + '">' + (t.ruleFollowed ? 'Followed' : 'Broke') + '</span></td>' +
+        '<td class="sub" style="white-space:nowrap">' + (shots ? shots + ' screenshot' + (shots > 1 ? 's' : '') : '') + '</td></tr>';
+    }).join('');
+    wrap.innerHTML = '<table><thead><tr><th>Date</th><th>Instrument</th><th>Setup</th><th>Result</th><th>Rule</th><th></th></tr></thead><tbody>' + tr + '</tbody></table>' +
+      '<p class="tj-faint" style="margin:14px 0 0">Showing ' + rows.length + ' of ' + all.length + '. Select a trade to see details, edit or delete it.' +
+      (all.length > rows.length ? ' <button type="button" class="tj-link" data-act="more">Show more</button>' : '') + '</p>';
+  }
+
+  // ---------- events ----------
+  function wireEvents() {
+    $('tj-form').addEventListener('submit', submitForm);
+    ['tj-entry', 'tj-stop', 'tj-exit'].forEach(id => $(id).addEventListener('input', computeR));
+
+    root.addEventListener('click', function (e) {
+      const el = e.target.closest ? e.target.closest('button, [data-scope], [data-act], tr[data-id], circle[data-id]') : null;
+      if (!el) return;
+      if (el.dataset.tab) { setTab(el.dataset.tab); return; }
+      if (el.dataset.dir) { setDirection(el.dataset.dir); computeR(); return; }
+      if (el.dataset.rule) { setRule(el.dataset.rule === 'yes'); return; }
+      if (el.dataset.grade) { const g = Number(el.dataset.grade); setGrade(grade === g ? null : g); return; }
+      if (el.dataset.behavior) { const b = el.dataset.behavior; if (selectedBehaviors.has(b)) selectedBehaviors.delete(b); else selectedBehaviors.add(b); el.classList.toggle('sel-beh'); return; }
+      if (el.dataset.cat) { const c = el.dataset.cat; if (selectedCats.has(c)) selectedCats.delete(c); else selectedCats.add(c); el.classList.toggle('sel-cat'); return; }
+      if (el.dataset.scope !== undefined) { scope = el.dataset.scope; visibleCount = PAGE; renderAll(); return; }
+      if (el.dataset.cal) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(el.dataset.cal), 1); renderCalendar(); return; }
+      if (el.dataset.day) { $('tj-from').value = el.dataset.day; $('tj-to').value = el.dataset.day; visibleCount = PAGE; renderTable(); setTab('trades'); return; }
+      if (el.dataset.open) { openDetail(el.dataset.open); return; }
+      if (el.dataset.act === 'open-log') { openDrawer(true); return; }
+      if (el.dataset.act === 'close-drawer') { closeDrawer(); return; }
+      if (el.dataset.act === 'more') { visibleCount += PAGE; renderTable(); return; }
+      if (el.dataset.act === 'backup') { exportBackup(); return; }
+      if (el.id === 'tj-set-limit') { setLimit(); return; }
+      if (el.tagName === 'CIRCLE' || (el.tagName === 'TR' && el.dataset.id)) { openDetail(el.dataset.id); return; }
+    });
+    root.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tr = e.target.closest && e.target.closest('tr[data-id]');
+      if (tr && e.target === tr) { e.preventDefault(); openDetail(tr.dataset.id); return; }
+      const sc = e.target.closest && e.target.closest('.tj-row[data-scope]');
+      if (sc && e.target === sc) { e.preventDefault(); scope = sc.dataset.scope; renderAll(); }
+    });
+
+    $('tj-open-log').addEventListener('click', function () { openDrawer(true); });
+    $('tj-scope-select').addEventListener('change', function () {
+      const v = $('tj-scope-select').value;
+      if (v === '__manage') { $('tj-scope-select').value = scope; openManageCats(); return; }
+      scope = v; visibleCount = PAGE; renderAll();
+    });
+    $('tj-cancel-edit').addEventListener('click', function () { resetForm(); closeDrawer(); });
+    $('tj-add-cat-btn').addEventListener('click', function () { addCategory($('tj-new-cat').value); $('tj-new-cat').value = ''; });
+    $('tj-new-cat').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCategory($('tj-new-cat').value); $('tj-new-cat').value = ''; } });
+
+    ['tj-search', 'tj-outcome', 'tj-sort', 'tj-from', 'tj-to'].forEach(id => $(id).addEventListener('input', function () { visibleCount = PAGE; renderTable(); }));
+    $('tj-clear-filters').addEventListener('click', function () {
+      $('tj-search').value = ''; $('tj-from').value = ''; $('tj-to').value = ''; $('tj-sort').value = 'date-desc'; $('tj-outcome').value = 'all';
+      visibleCount = PAGE; renderTable();
+    });
+
+    // modal
+    $('tj-modal').addEventListener('click', function (e) {
+      if (e.target === $('tj-modal')) { closeModal(); return; }
+      const img = e.target.closest && e.target.closest('img[data-g]');
+      if (img && detailId) {
+        const t = trades.find(x => x.id === detailId);
+        if (!t) return;
+        const list = t.beforeImgs.map((id, i) => ({ id: id, label: 'Before ' + (i + 1) + ' of ' + t.beforeImgs.length })).concat(t.afterImgs.map((id, i) => ({ id: id, label: 'After ' + (i + 1) + ' of ' + t.afterImgs.length })));
+        openLightbox(list, Number(img.dataset.g));
+        return;
+      }
+      const b = e.target.closest && e.target.closest('button[data-m]');
+      if (!b) return;
+      const a = b.dataset.m;
+      if (a === 'close') closeModal();
+      else if (a === 'edit') startEdit(detailId);
+      else if (a === 'delete') deleteTrade(detailId);
+      else if (a === 'rename') renameCategory(Number(b.dataset.i));
+      else if (a === 'delcat') deleteCategory(Number(b.dataset.i));
+    });
+    $('lb-close').addEventListener('click', closeLightbox);
+    $('lb-prev').addEventListener('click', function () { stepLb(-1); });
+    $('lb-next').addEventListener('click', function () { stepLb(1); });
+    $('tj-lightbox').addEventListener('click', function (e) { if (e.target === $('tj-lightbox')) closeLightbox(); });
+    document.addEventListener('keydown', function (e) {
+      if ($('tj-lightbox').classList.contains('show')) {
+        if (e.key === 'Escape') closeLightbox(); else if (e.key === 'ArrowLeft') stepLb(-1); else if (e.key === 'ArrowRight') stepLb(1);
+      } else if (e.key === 'Escape') {
+        if ($('tj-modal').classList.contains('show')) closeModal();
+        else if (drawerOpen) closeDrawer();
+      }
+    });
+
+    // screenshots
+    root.querySelectorAll('.tj-drop').forEach(function (zone) {
+      const slot = zone.dataset.slot, input = $('tj-file-' + slot);
+      zone.addEventListener('click', function () { input.click(); });
+      zone.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+      zone.addEventListener('mouseenter', function () { hoveredSlot = slot; });
+      zone.addEventListener('mouseleave', function () { hoveredSlot = null; });
+      zone.addEventListener('focus', function () { hoveredSlot = slot; });
+      zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('over'); });
+      zone.addEventListener('dragleave', function () { zone.classList.remove('over'); });
+      zone.addEventListener('drop', function (e) { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files) addFiles(slot, e.dataTransfer.files); });
+      input.addEventListener('change', function () { addFiles(slot, input.files); input.value = ''; });
+    });
+    document.addEventListener('paste', function (e) {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const files = [];
+      for (let i = 0; i < items.length; i++) if (items[i].kind === 'file' && items[i].type.indexOf('image/') === 0) { const f = items[i].getAsFile(); if (f) files.push(f); }
+      if (!files.length) return;
+      const inForm = e.target && e.target.closest && e.target.closest('#tj-form');
+      if (!hoveredSlot && !inForm) return;
+      e.preventDefault();
+      addFiles(hoveredSlot || 'before', files);
+    });
+
+    // tools
+    $('tj-export').addEventListener('click', exportBackup);
+    $('tj-export-csv').addEventListener('click', exportCsv);
+    $('tj-import').addEventListener('click', function () { $('tj-import-file').click(); });
+    $('tj-import-file').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (evt) { importData(evt.target.result); };
+      reader.readAsText(file);
+      $('tj-import-file').value = '';
+    });
+    $('tj-reset').addEventListener('click', async function () {
+      if (!trades.length) return;
+      if (!confirm('Delete all ' + trades.length + ' trades and their screenshots? This cannot be undone. Export a backup first if you are unsure.')) return;
+      trades = []; categories = []; scope = 'all';
+      persist();
+      imgCache.clear();
+      if (idb) { try { await idbClear(); } catch (e) { /* ignore */ } }
+      resetForm(); renderAll();
+      toast('All trades deleted');
+    });
+  }
+
+  function setLimit() {
+    const input = prompt('Max loss per day, in R (for example 2 for -2R). Leave blank to remove the limit.', dailyLimit || '');
+    if (input === null) return;
+    const val = parseFloat(input);
+    dailyLimit = input.trim() === '' || isNaN(val) || val === 0 ? null : Math.abs(val);
+    if (dailyLimit === null) lsDel(LIMIT_KEY); else lsSet(LIMIT_KEY, String(dailyLimit));
+    renderHero();
+  }
+
+  // ---------- export / import ----------
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  async function exportBackup() {
+    if (!trades.length) { alert('There are no trades to export yet.'); return; }
+    const images = {};
+    const ids = [];
+    trades.forEach(t => t.beforeImgs.concat(t.afterImgs).forEach(id => ids.push(id)));
+    for (const id of ids) { const u = await getImage(id); if (u) images[id] = u; }
+    const payload = { app: 'trade-journal', version: 2, exportedAt: new Date().toISOString(), categories: categories, dailyLimit: dailyLimit, trades: trades, images: images };
+    download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), 'trading-journal-backup-' + todayISO() + '.json');
+    lsSet(BACKUP_KEY, String(Date.now()));
+    renderBackupBanner();
+    toast('Backup downloaded');
+  }
+  function exportCsv() {
+    if (!trades.length) { alert('There are no trades to export yet.'); return; }
+    const headers = ['date', 'instrument', 'direction', 'setup', 'entry', 'stop', 'exit', 'r', 'ruleFollowed', 'grade', 'categories', 'behaviors', 'thesis', 'notes', 'review'];
+    const esc = v => { if (v === null || v === undefined) return ''; const s = String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [headers.join(',')];
+    chrono(trades).forEach(t => lines.push(headers.map(h => {
+      if (h === 'behaviors' || h === 'categories') return esc(t[h].join('; '));
+      if (h === 'ruleFollowed') return t.ruleFollowed ? 'yes' : 'no';
+      return esc(t[h]);
+    }).join(',')));
+    download(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }), 'trading-journal-' + todayISO() + '.csv');
+  }
+  async function importData(text) {
+    try {
+      const obj = JSON.parse(text);
+      let tr, cats = [], imgs = {};
+      if (Array.isArray(obj)) tr = obj;
+      else if (obj && Array.isArray(obj.trades)) { tr = obj.trades; cats = strArr(obj.categories); imgs = obj.images && typeof obj.images === 'object' ? obj.images : {}; }
+      else throw new Error('bad format');
+      const incoming = tr.map(normalize).filter(Boolean);
+      const replace = confirm('Import ' + incoming.length + ' trade(s)?\n\nOK replaces your current journal.\nCancel merges with your existing trades and skips duplicates.');
+      if (replace) {
+        trades = incoming; categories = cats.slice();
+        imgCache.clear();
+        if (idb) { try { await idbClear(); } catch (e) { /* ignore */ } }
+      } else {
+        const have = new Set(trades.map(t => t.id));
+        incoming.forEach(t => { if (!have.has(t.id)) trades.push(t); });
+        cats.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); });
+      }
+      trades.forEach(t => t.categories.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); }));
+      let skipped = 0;
+      for (const id of Object.keys(imgs)) {
+        const v = imgs[id];
+        if (typeof v === 'string' && v.indexOf('data:image/') === 0 && idb) { try { await idbPut(id, v); imgCache.set(id, v); } catch (e) { skipped++; } }
+        else skipped++;
+      }
+      persist(); renderAll();
+      if (skipped) alert('Imported, but ' + skipped + ' screenshot(s) could not be restored.');
+      else toast('Import finished');
+    } catch (err) {
+      alert("Could not read that file. Make sure it's a backup exported from this journal.");
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
