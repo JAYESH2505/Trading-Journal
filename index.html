@@ -204,6 +204,20 @@
   .tj-tools { max-width: 560px; }
   .tj-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
+  /* notes */
+  .tj-compose { max-width: 640px; }
+  .tj-compose textarea { min-height: 104px; }
+  .nt { padding: 16px 0 16px 14px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+  .nt.pinned { border-left-color: var(--luck); }
+  .tj-note-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .tj-note-text { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; margin: 0; }
+  .tj-note-acts { display: flex; gap: 16px; margin-top: 10px; font-size: 13.5px; }
+  .tj-note-acts .tj-link { color: var(--dim); font-size: 13.5px; }
+  .tj-note-acts .tj-link:hover { color: var(--ink); }
+  .tj-note-acts .tj-link.danger:hover { color: var(--bad); }
+  .tj-pin { padding: 10px 0 10px 14px; border-left: 3px solid var(--luck); margin-bottom: 10px; max-width: 68ch; }
+  .tj-pin p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
   /* drawer */
   .tj-overlay { position: fixed; inset: 0; background: rgba(5, 10, 12, 0.5); opacity: 0; visibility: hidden; transition: opacity .2s, visibility 0s .2s; z-index: 30; }
   .tj-overlay.open { opacity: 1; visibility: visible; transition: opacity .2s; }
@@ -261,6 +275,7 @@
         <button class="tj-tab" role="tab" data-tab="overview" aria-selected="true">Overview</button>
         <button class="tj-tab" role="tab" data-tab="trades" aria-selected="false">Trades</button>
         <button class="tj-tab" role="tab" data-tab="insights" aria-selected="false">Insights</button>
+        <button class="tj-tab" role="tab" data-tab="notes" aria-selected="false">Notes</button>
         <button class="tj-tab" role="tab" data-tab="tools" aria-selected="false">Tools</button>
       </nav>
       <div class="tj-actions">
@@ -278,6 +293,7 @@
     <section id="tab-overview">
       <div class="tj-hero" id="tj-hero"></div>
       <div class="tj-nums" id="tj-nums"></div>
+      <div class="tj-sec" id="tj-pinned" hidden></div>
       <div class="tj-sec tj-grid">
         <div>
           <h2 class="tj-h">Equity curve</h2>
@@ -337,6 +353,36 @@
       </div>
     </section>
 
+    <!-- Notes -->
+    <section id="tab-notes" hidden>
+      <div class="tj-sec">
+        <h2 class="tj-h">Notes</h2>
+        <div class="tj-compose">
+          <div class="tj-chips" id="tj-note-kinds" style="margin-bottom:10px">
+            <button type="button" class="tj-chip" data-nkind="rule">Rule to follow</button>
+            <button type="button" class="tj-chip" data-nkind="observation">Observation</button>
+            <button type="button" class="tj-chip" data-nkind="lesson">Lesson</button>
+          </div>
+          <textarea id="tj-note-text" aria-label="Note"></textarea>
+          <div class="tj-error" id="tj-note-error" role="alert" style="margin-top:8px"></div>
+          <div class="tj-btn-row">
+            <button class="tj-cta" id="tj-note-save" type="button">Save note</button>
+            <button class="tj-btn" id="tj-note-cancel" type="button" hidden>Cancel edit</button>
+          </div>
+          <p class="tj-faint" style="margin:10px 0 0">Pin a note to show it on your Overview. Press Ctrl+Enter to save.</p>
+        </div>
+      </div>
+      <div class="tj-sec">
+        <div class="tj-chips" id="tj-note-filters">
+          <button type="button" class="tj-chip" data-nfilter="all">All</button>
+          <button type="button" class="tj-chip" data-nfilter="rule">Rules</button>
+          <button type="button" class="tj-chip" data-nfilter="observation">Observations</button>
+          <button type="button" class="tj-chip" data-nfilter="lesson">Lessons</button>
+        </div>
+        <div id="tj-notes-list" style="margin-top:8px"></div>
+      </div>
+    </section>
+
     <!-- Tools -->
     <section id="tab-tools" hidden>
       <div class="tj-sec tj-tools">
@@ -356,7 +402,7 @@
       <div class="tj-sec tj-tools">
         <h2 class="tj-h">Your data</h2>
         <p class="tj-dim" style="margin:0 0 4px" id="tj-storage-note">Checking storage…</p>
-        <p class="tj-faint" style="margin:0">Backups include trades, categories and screenshots.</p>
+        <p class="tj-faint" style="margin:0">Backups include trades, categories, notes and screenshots.</p>
         <div class="tj-btn-row">
           <button class="tj-btn" id="tj-export" type="button">Export backup</button>
           <button class="tj-btn" id="tj-export-csv" type="button">Export CSV</button>
@@ -492,6 +538,13 @@
   const LIMIT_KEY = 'tj_daily_limit_v1';
   const BACKUP_KEY = 'tj_last_backup_v1';
   const CALC_KEY = 'tj_calc_account_v1';
+  const NOTES_KEY = 'tj_notes_v1';
+  const NOTE_KINDS = { rule: 'Rule to follow', observation: 'Observation', lesson: 'Lesson' };
+  const NOTE_HINTS = {
+    rule: 'A rule for yourself, for example: No entries in the first 15 minutes.',
+    observation: 'Something you noticed, for example: My breakouts fail after 2pm.',
+    lesson: 'Something a trade taught you, for example: Moving my stop cost me twice this week.'
+  };
   const BEHAVIOR_TAGS = ['FOMO', 'Revenge trade', 'Hesitated', 'Forced it', 'Oversized', 'Moved stop', 'Cut winner early', 'Chased price', 'Overtraded', 'Followed plan calmly'];
   const MAX_IMG_PER_SLOT = 6;
   const PAGE = 50;
@@ -522,6 +575,10 @@
   let detailId = null;
   let drawerOpen = false;
   let toastTimer = null;
+  let notes = [];
+  let noteKind = 'rule';
+  let noteFilter = 'all';
+  let editingNoteId = null;
   const imgCache = new Map();
 
   // ---------- helpers ----------
@@ -577,6 +634,27 @@
       beforeImgs: strArr(t.beforeImgs),
       afterImgs: strArr(t.afterImgs)
     };
+  }
+
+  function normalizeNote(n) {
+    if (!n || typeof n !== 'object') return null;
+    const text = String(n.text || '').trim();
+    if (!text) return null;
+    const created = Number(n.created) || Date.now();
+    return {
+      id: n.id ? String(n.id) : uid(),
+      kind: NOTE_KINDS[n.kind] ? n.kind : 'observation',
+      text: text,
+      pinned: !!n.pinned,
+      created: created,
+      updated: Number(n.updated) || created
+    };
+  }
+  function persistNotes() {
+    if (!storageAvailable) return true;
+    const ok = lsSet(NOTES_KEY, JSON.stringify(notes));
+    if (!ok) $('tj-note-error').textContent = 'Could not save. Browser storage may be full or blocked. Export a backup now.';
+    return ok;
   }
 
   function classify(t) {
@@ -753,6 +831,7 @@
         trades = (Array.isArray(arr) ? arr : []).map(normalize).filter(Boolean);
       } catch (e) { trades = []; }
       try { const c = JSON.parse(lsGet(CAT_KEY) || '[]'); categories = Array.isArray(c) ? c.map(String) : []; } catch (e) { categories = []; }
+      try { const nn = JSON.parse(lsGet(NOTES_KEY) || '[]'); notes = (Array.isArray(nn) ? nn : []).map(normalizeNote).filter(Boolean); } catch (e) { notes = []; }
       const rawLimit = lsGet(LIMIT_KEY);
       dailyLimit = rawLimit ? parseFloat(rawLimit) : null;
       if (dailyLimit !== null && isNaN(dailyLimit)) dailyLimit = null;
@@ -828,7 +907,7 @@
 
   // ---------- tabs and drawer ----------
   function setTab(name) {
-    ['overview', 'trades', 'insights', 'tools'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
+    ['overview', 'trades', 'insights', 'notes', 'tools'].forEach(function (n) { $('tab-' + n).hidden = n !== name; });
     root.querySelectorAll('.tj-tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'); });
     window.scrollTo(0, 0);
   }
@@ -1104,7 +1183,7 @@
     renderScope(); renderCatChips(); renderDatalists();
     renderHero(); renderBackupBanner();
     renderChart(); renderCalendar();
-    renderEdge(); renderSetupPerformance(); renderWeekday(); renderBehaviorStats(); renderCategoryCompare(); renderWeeklyReview();
+    renderEdge(); renderSetupPerformance(); renderWeekday(); renderBehaviorStats(); renderCategoryCompare(); renderWeeklyReview(); renderNotes();
     renderTable();
   }
 
@@ -1320,6 +1399,67 @@
     el.innerHTML = '<div class="tj-streaks"><div><div class="tj-streak-num">' + s.current + '</div><div class="tj-num-label">trades in a row following your rule</div></div><div><div class="tj-streak-num">' + s.best + '</div><div class="tj-num-label">best run so far</div></div></div><div class="tj-list">' + rows + '</div>';
   }
 
+  // ---------- notes ----------
+  function noteDate(n) { return new Date(n.updated).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function renderNotes() {
+    root.querySelectorAll('[data-nkind]').forEach(b => b.classList.toggle('sel-cat', b.dataset.nkind === noteKind));
+    root.querySelectorAll('[data-nfilter]').forEach(b => b.classList.toggle('sel-cat', b.dataset.nfilter === noteFilter));
+    $('tj-note-text').placeholder = NOTE_HINTS[noteKind];
+    $('tj-note-save').textContent = editingNoteId ? 'Update note' : 'Save note';
+    $('tj-note-cancel').hidden = !editingNoteId;
+
+    const sorted = notes.slice().sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
+    const shown = sorted.filter(n => noteFilter === 'all' || n.kind === noteFilter);
+    const list = $('tj-notes-list');
+    if (!notes.length) list.innerHTML = '<p class="tj-empty">Write down a rule to follow or something you noticed. Pin the ones you want to see every time you open the journal.</p>';
+    else if (!shown.length) list.innerHTML = '<p class="tj-empty">No notes of this type yet.</p>';
+    else list.innerHTML = shown.map(n =>
+      '<div class="nt' + (n.pinned ? ' pinned' : '') + '"><div class="tj-note-top"><span class="tj-cat-pill" style="margin:0">' + NOTE_KINDS[n.kind] + '</span><span class="tj-faint">' + escapeHtml(noteDate(n)) + '</span></div>' +
+      '<p class="tj-note-text">' + escapeHtml(n.text) + '</p>' +
+      '<div class="tj-note-acts"><button type="button" class="tj-link" data-npin="' + escapeHtml(n.id) + '">' + (n.pinned ? 'Unpin' : 'Pin to Overview') + '</button>' +
+      '<button type="button" class="tj-link" data-nedit="' + escapeHtml(n.id) + '">Edit</button>' +
+      '<button type="button" class="tj-link danger" data-ndel="' + escapeHtml(n.id) + '">Delete</button></div></div>').join('');
+
+    const pins = sorted.filter(n => n.pinned);
+    const box = $('tj-pinned');
+    if (!pins.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = '<h2 class="tj-h">Pinned notes</h2>' + pins.slice(0, 4).map(n => '<div class="tj-pin"><span class="tj-cat-pill" style="margin:0">' + NOTE_KINDS[n.kind] + '</span><p>' + escapeHtml(n.text) + '</p></div>').join('') +
+      '<p class="tj-faint" style="margin:6px 0 0">' + (pins.length > 4 ? (pins.length - 4) + ' more pinned. ' : '') + '<button type="button" class="tj-link tj-faint" data-tab="notes">Open all notes</button></p>';
+  }
+  function resetNoteForm() {
+    editingNoteId = null;
+    $('tj-note-text').value = '';
+    $('tj-note-error').textContent = '';
+    renderNotes();
+  }
+  function saveNote() {
+    const text = $('tj-note-text').value.trim();
+    const err = $('tj-note-error');
+    err.textContent = '';
+    if (!text) { err.textContent = 'Write something first.'; return; }
+    const now = Date.now();
+    const wasEdit = !!editingNoteId;
+    if (wasEdit) {
+      const n = notes.find(x => x.id === editingNoteId);
+      if (n) { n.text = text; n.kind = noteKind; n.updated = now; }
+    } else {
+      notes.push({ id: uid(), kind: noteKind, text: text, pinned: false, created: now, updated: now });
+    }
+    if (!persistNotes()) return;
+    resetNoteForm();
+    toast(wasEdit ? 'Note updated' : 'Note saved');
+  }
+  function editNote(id) {
+    const n = notes.find(x => x.id === id);
+    if (!n) return;
+    editingNoteId = id; noteKind = n.kind;
+    $('tj-note-text').value = n.text;
+    renderNotes();
+    $('tj-note-text').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('tj-note-text').focus({ preventScroll: true });
+  }
+
   function filteredRows() {
     let rows = scoped().slice();
     const outcome = $('tj-outcome').value;
@@ -1375,6 +1515,15 @@
       if (el.dataset.scope !== undefined) { scope = el.dataset.scope; visibleCount = PAGE; renderAll(); return; }
       if (el.dataset.cal) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(el.dataset.cal), 1); renderCalendar(); return; }
       if (el.dataset.day) { $('tj-from').value = el.dataset.day; $('tj-to').value = el.dataset.day; visibleCount = PAGE; renderTable(); setTab('trades'); return; }
+      if (el.dataset.nkind) { noteKind = el.dataset.nkind; renderNotes(); return; }
+      if (el.dataset.nfilter) { noteFilter = el.dataset.nfilter; renderNotes(); return; }
+      if (el.dataset.npin) { const n = notes.find(x => x.id === el.dataset.npin); if (n) { n.pinned = !n.pinned; persistNotes(); renderNotes(); toast(n.pinned ? 'Pinned to Overview' : 'Unpinned'); } return; }
+      if (el.dataset.nedit) { editNote(el.dataset.nedit); return; }
+      if (el.dataset.ndel) {
+        const n = notes.find(x => x.id === el.dataset.ndel);
+        if (n && confirm('Delete this note? This cannot be undone.')) { notes = notes.filter(x => x.id !== n.id); if (editingNoteId === n.id) resetNoteForm(); persistNotes(); renderNotes(); toast('Note deleted'); }
+        return;
+      }
       if (el.dataset.open) { openDetail(el.dataset.open); return; }
       if (el.dataset.act === 'open-log') { openDrawer(true); return; }
       if (el.dataset.act === 'close-drawer') { closeDrawer(); return; }
@@ -1398,6 +1547,9 @@
       scope = v; visibleCount = PAGE; renderAll();
     });
     $('tj-cancel-edit').addEventListener('click', function () { resetForm(); closeDrawer(); });
+    $('tj-note-save').addEventListener('click', saveNote);
+    $('tj-note-cancel').addEventListener('click', resetNoteForm);
+    $('tj-note-text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(); } });
     $('tj-add-cat-btn').addEventListener('click', function () { addCategory($('tj-new-cat').value); $('tj-new-cat').value = ''; });
     $('tj-new-cat').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addCategory($('tj-new-cat').value); $('tj-new-cat').value = ''; } });
 
@@ -1506,12 +1658,12 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
   async function exportBackup() {
-    if (!trades.length) { alert('There are no trades to export yet.'); return; }
+    if (!trades.length && !notes.length) { alert('There is nothing to export yet.'); return; }
     const images = {};
     const ids = [];
     trades.forEach(t => t.beforeImgs.concat(t.afterImgs).forEach(id => ids.push(id)));
     for (const id of ids) { const u = await getImage(id); if (u) images[id] = u; }
-    const payload = { app: 'trade-journal', version: 2, exportedAt: new Date().toISOString(), categories: categories, dailyLimit: dailyLimit, trades: trades, images: images };
+    const payload = { app: 'trade-journal', version: 2, exportedAt: new Date().toISOString(), categories: categories, dailyLimit: dailyLimit, trades: trades, notes: notes, images: images };
     download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), 'trading-journal-backup-' + todayISO() + '.json');
     lsSet(BACKUP_KEY, String(Date.now()));
     renderBackupBanner();
@@ -1532,9 +1684,9 @@
   async function importData(text) {
     try {
       const obj = JSON.parse(text);
-      let tr, cats = [], imgs = {};
+      let tr, cats = [], imgs = {}, inNotes = [];
       if (Array.isArray(obj)) tr = obj;
-      else if (obj && Array.isArray(obj.trades)) { tr = obj.trades; cats = strArr(obj.categories); imgs = obj.images && typeof obj.images === 'object' ? obj.images : {}; }
+      else if (obj && Array.isArray(obj.trades)) { tr = obj.trades; cats = strArr(obj.categories); imgs = obj.images && typeof obj.images === 'object' ? obj.images : {}; inNotes = Array.isArray(obj.notes) ? obj.notes.map(normalizeNote).filter(Boolean) : []; }
       else throw new Error('bad format');
       const incoming = tr.map(normalize).filter(Boolean);
       const replace = confirm('Import ' + incoming.length + ' trade(s)?\n\nOK replaces your current journal.\nCancel merges with your existing trades and skips duplicates.');
@@ -1548,6 +1700,11 @@
         cats.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); });
       }
       trades.forEach(t => t.categories.forEach(c => { if (categories.indexOf(c) === -1) categories.push(c); }));
+      if (inNotes.length) {
+        if (replace) notes = inNotes;
+        else { const haveN = new Set(notes.map(n => n.id)); inNotes.forEach(n => { if (!haveN.has(n.id)) notes.push(n); }); }
+        persistNotes();
+      }
       let skipped = 0;
       for (const id of Object.keys(imgs)) {
         const v = imgs[id];
