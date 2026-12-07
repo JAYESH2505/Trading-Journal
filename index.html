@@ -1203,12 +1203,12 @@
     if (!list.length) { el.innerHTML = '<p class="tj-empty">Your equity curve appears after your first trade.</p>'; return; }
     const width = 600, height = 230, padL = 38, padR = 12, padT = 14, padB = 26;
     let cum = 0;
-    const pts = list.map(t => { cum += t.r; return { y: cum, cls: classify(t), r: t.r, id: t.id, date: t.date, ins: t.instrument }; });
-    const maxY = Math.max(0, ...pts.map(p => p.y)), minY = Math.min(0, ...pts.map(p => p.y));
+    const pts = list.map(t => { cum += t.r; return { v: cum, cls: classify(t), r: t.r, id: t.id, date: t.date, ins: t.instrument }; });
+    const maxY = Math.max(0, ...pts.map(p => p.v)), minY = Math.min(0, ...pts.map(p => p.v));
     const rangeY = (maxY - minY) || 1;
     const stepX = pts.length > 1 ? (width - padL - padR) / (pts.length - 1) : 0;
     const sy = v => height - padB - ((v - minY) / rangeY) * (height - padT - padB);
-    const coords = pts.map((p, i) => Object.assign({ x: pts.length > 1 ? padL + i * stepX : (padL + width - padR) / 2, y: sy(p.y) }, p));
+    const coords = pts.map((p, i) => Object.assign({ x: pts.length > 1 ? padL + i * stepX : (padL + width - padR) / 2, y: sy(p.v) }, p));
     const zeroY = sy(0);
     const pathD = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ');
     const last = coords[coords.length - 1];
@@ -1216,7 +1216,7 @@
     const colorMap = { 'q-dw': 'var(--win)', 'q-dl': 'var(--disc-loss)', 'q-lw': 'var(--luck)', 'q-ul': 'var(--bad)', breakeven: 'var(--neutral)' };
     const lineColor = cum >= 0 ? 'var(--win)' : 'var(--bad)';
     const dotR = pts.length > 60 ? 2.5 : 4;
-    const dots = coords.map((c, i) => '<circle data-id="' + escapeHtml(c.id) + '" cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + dotR + '" fill="' + colorMap[c.cls] + '"><title>#' + (i + 1) + ', ' + escapeHtml(c.date) + ', ' + escapeHtml(c.ins) + ', ' + fmtR(c.r) + ' (running ' + fmtR(c.y) + ')</title></circle>').join('');
+    const dots = coords.map((c, i) => '<circle data-id="' + escapeHtml(c.id) + '" cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + dotR + '" fill="' + colorMap[c.cls] + '"><title>#' + (i + 1) + ', ' + escapeHtml(c.date) + ', ' + escapeHtml(c.ins) + ', ' + fmtR(c.r) + ' (running ' + fmtR(c.v) + ')</title></circle>').join('');
     const lbl = (v, y) => '<text x="' + (padL - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="var(--faint)">' + (v > 0 ? '+' : '') + v.toFixed(1) + '</text>';
     el.innerHTML = '<svg class="tj-chart-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Equity curve in R over ' + list.length + ' trades, now ' + fmtR(cum) + '">' +
       '<line x1="' + padL + '" y1="' + zeroY.toFixed(1) + '" x2="' + (width - padR) + '" y2="' + zeroY.toFixed(1) + '" stroke="var(--line)" stroke-dasharray="4 4"/>' +
