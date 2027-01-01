@@ -64,18 +64,37 @@ The goal is to make it obvious, over time, whether the problem is your strategy 
 - Whether your results get worse as the number of trades in a day goes up
 - The rules you break most, and what each one cost you
 
+### Day
+A daily time tracker that sits beside the journal and never touches your trades. Use it for study, gym, coding, reading, or anything you want to put hours into.
+
+- **Activities with daily targets** — add your own or start from a preset (Study, Gym, Coding, Reading and more). Set a daily target in hours and minutes, the days of the week it applies to, a colour, and an optional planned start time
+- **One-tap timer** — press play and the clock rolls. Pause and resume as many times as you like through the day. There is no reset, so the time you log stays honest
+- **One at a time** — starting a second activity pauses the first, so an hour is never counted twice
+- **Survives closing the tab** — the timer is saved as a start time, so it keeps counting after a reload or a closed tab. If you've been away for more than 5 minutes, it asks whether to count the whole gap, skip it, or stop at the last moment you were here
+- **Midnight-safe** — a session that runs past midnight is split between the two days
+- **Focus mode** — a full-screen clock for the activity you're running. `Space` pauses and resumes, `Esc` leaves
+- **Live everywhere** — a pill in the toolbar and the browser tab title (`▶ 01:00:00 Study`) show the running timer on every page
+- **Today at a glance** — a hero with a progress ring, today's score across all targets, and a recap of yesterday
+- **Timeline** — 24-hour lanes per activity with your tracked sessions as solid bars and your planned slots as dashed outlines
+- **Week chart** — stacked hours per day with your target marked, the percentage of targets hit, and arrows to browse earlier weeks
+- **Consistency heatmap** — the last 17 weeks, for all activities or one. Full colour means the target was met
+- **Streaks and totals** — per-activity streak and best streak, daily average, hit rate, perfect days, strongest weekday, and longest single session
+- **Add missed time** — forgot to press play? Add up to 4 hours after the fact. These entries are marked so you can tell them from timed ones
+- **Archive, don't delete** — retire an activity and keep all its history. Changing a target also re-scores earlier days, and the editor says so
+- A toast and a small celebration when you reach a target
+
 ### Notes
 - Write rules to follow, observations, and lessons
 - Filter by type, edit any time, and pin the important ones to the Overview
 
 ### Data
-- Export and import full backups as JSON (trades, categories, notes, rule sets, goals, and screenshots)
+- Export and import full backups as JSON (trades, categories, notes, rule sets, goals, Day tracker activities and logged time, and screenshots). A timer that's running right now isn't part of a backup
 - **Auto-backup** — choose a file once (ideally in a Google Drive or OneDrive folder) and the journal saves a full backup there after every change. Works in Chrome, Edge and other Chromium browsers on a computer
 - CSV export for spreadsheets
 - Reminder when your last backup is more than 14 days old
 
 ### Everywhere
-- Keyboard shortcuts: `N` log a trade, `/` search, `1` to `6` switch tabs, `Esc` close a panel, `Ctrl+Enter` save a note
+- Keyboard shortcuts: `N` log a trade, `/` search, `1` to `7` switch tabs, `Space` pause or resume the Day timer, `Esc` close a panel, `Ctrl+Enter` save a note
 - Sidebar navigation on desktop and a bottom bar on phones, with a floating Log trade button
 - Light and dark theme: follows your system by default, with a toggle in the top right
 - Works on phones and runs offline once loaded
@@ -104,6 +123,7 @@ Everything stays in your browser. Nothing is sent to a server.
 | What | Where |
 |------|-------|
 | Trades, categories, notes, rule sets, goals, settings | `localStorage` |
+| Day tracker activities, logged time, and the running timer | `localStorage` (`tj_day_v1`) |
 | Screenshots, and the auto-backup file link | `IndexedDB` (too large for `localStorage`) |
 
 This means:
@@ -128,8 +148,10 @@ Vanilla HTML, CSS, and JavaScript. No frameworks, no build tooling, no package.j
 - [x] Pre-trade rule checklist, goals, streaks and milestones
 - [x] Broker CSV import and auto-backup
 - [x] Lab: edge confidence, projections, time-of-day analysis
+- [x] Day tracker with targets, a no-reset timer, timeline, week chart, heatmap and streaks
 - [ ] Open-source broker presets (Zerodha, Upstox, Angel One) so column matching is automatic
 - [ ] Optional sync between devices through the auto-backup file
+- [ ] Link Day tracker hours to trading results (does a full study day change how you trade?)
 
 ## License
 
